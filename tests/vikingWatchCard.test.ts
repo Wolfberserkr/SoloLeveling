@@ -17,7 +17,7 @@ describe('next on your watch', () => {
     expect(nextOnWatch(null, '2026-11-27')).toEqual({ none: 'no-plan' });
   });
 
-  it('shows the first training day from today, the top 3 targets in session order', () => {
+  it('shows the first training day from today, every target in session order', () => {
     const p = plan([
       { date: '2026-11-26', cycleDay: 3, kind: 'ride', ride: { code: 'E1', minutes: 60 } },
       { date: '2026-11-27', cycleDay: 4, kind: 'rest' },
@@ -33,6 +33,7 @@ describe('next on your watch', () => {
         { name: 'Incline barbell / Smith press', rx: '60 kg · 3 × 9' },
         { name: 'Pull-up (assisted is fine)', rx: 'assist 20 kg · 3 × 7' },
         { name: 'Machine shoulder press', rx: '60 kg · 3 × 11' },
+        { name: 'Seated cable row', rx: '87.5 kg · 3 × 10' },
       ],
       reason: null,
     });
