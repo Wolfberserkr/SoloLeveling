@@ -17,7 +17,7 @@ export function nextPlanState(prev: PlanState, res: { data: unknown; error: unkn
   return ((res.data as { data?: PlanCurrent } | null)?.data) ?? null;
 }
 
-/** The first training day from `today` in Jarvis's plan: the session or ride, its top 3 targets and why it changed. */
+/** The first training day from `today` in Jarvis's plan: the session or ride, every exercise target and why it changed. */
 export function nextOnWatch(plan: PlanCurrent | null | 'offline', today: string): WatchCard {
   if (plan === 'offline') return { none: 'offline' };
   if (!plan?.days) return { none: 'no-plan' };
@@ -33,7 +33,7 @@ export function nextOnWatch(plan: PlanCurrent | null | 'offline', today: string)
   }
   const s = d.session ? SESS[d.session] : null;
   const tg = d.targets ?? {};
-  const rows = (s?.ex ?? []).filter((e) => tg[e.k]).slice(0, 3).map((e) => {
+  const rows = (s?.ex ?? []).filter((e) => tg[e.k]).map((e) => {
     const x = tg[e.k];
     const load = x.assistKg != null && x.assistKg > 0 ? `assist ${x.assistKg} kg · ` : x.kg != null && x.kg > 0 ? `${x.kg} kg · ` : '';
     return { name: EXBY[e.k]?.n ?? e.k, rx: `${load}${x.sets} × ${x.reps}${e.u === 'm' ? ' m' : ''}` };

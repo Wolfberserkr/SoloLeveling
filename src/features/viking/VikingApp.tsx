@@ -269,7 +269,7 @@ function TodayTab({ ctx, loaded, plan }: { ctx: Ctx; loaded: boolean; plan: Plan
   );
 }
 
-/** "Next on your watch": the first training day in Jarvis's plan, with its top targets. */
+/** "Next on your watch": the first training day in Jarvis's plan, with every exercise target. */
 function WatchCard({ plan, T, note }: { plan: PlanState; T: string; note: string }) {
   const c = plan === undefined ? null : nextOnWatch(plan, T);
   const when = (d: string) => (d === T ? 'Today' : d === iso(dn(T) + 1) ? 'Tomorrow' : fmtD(d));
