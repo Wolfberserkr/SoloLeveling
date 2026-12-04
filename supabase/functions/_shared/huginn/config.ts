@@ -1,5 +1,6 @@
 // All tunable numbers for Huginn live here; later tasks fill this in.
 export const HUGINN = {
+  checklist: { waterL: 3.5, labels: { water: 'Water', protein: 'Protein', supps: 'Supplements', weigh: 'Weigh in' } },
   days: { windowHours: 36 },
   readiness: {
     weights: { hrv: 0.25, rhr: 0.15, sleepH: 0.20, sleepScore: 0.15, bodyBattery: 0.15, sleepStress: 0.10 },
