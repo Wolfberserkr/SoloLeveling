@@ -83,7 +83,7 @@ export function readiness(day: HealthDay | undefined, base: Baseline, sleepNeedH
   const text: Record<Key, (v: number) => string> = {
     hrv: (v) => (v < C.zMid ? 'HRV below your normal' : 'HRV above your normal'),
     rhr: (v) => (v < C.zMid ? 'resting heart rate above your normal' : 'resting heart rate below your normal'),
-    sleepH: (v) => `${v < C.zMid ? 'short sleep' : 'full sleep'} (${Math.round((day.sleepH as number) * 10) / 10} h of ${sleepNeedH})`,
+    sleepH: () => ((day.sleepH as number) < sleepNeedH ? `short sleep (${Math.round((day.sleepH as number) * 10) / 10} h of ${sleepNeedH})` : ''),
     sleepScore: (v) => (v < C.zMid ? 'poor sleep quality' : 'good sleep quality'),
     bodyBattery: (v) => (v < C.zMid ? 'low body battery' : 'good body battery'),
     sleepStress: (v) => (v < C.zMid ? 'stressed sleep' : 'calm sleep'),
@@ -91,7 +91,8 @@ export function readiness(day: HealthDay | undefined, base: Baseline, sleepNeedH
   for (const k of keys) {
     const v = comp[k] as number;
     const dev = Math.abs(v - C.zMid);
-    if (dev >= C.why.minDeviation) cands.push({ dev, text: text[k](v) });
+    const t = text[k](v);
+    if (t && dev >= C.why.minDeviation) cands.push({ dev, text: t });
   }
   if (penalty > 0) cands.push({ dev: penalty * C.why.loadScale, text: loadPts >= C.load.heavyPts ? 'heavy training yesterday' : 'recent training load' });
   if (capNote && before > score) cands.push({ dev: C.why.capDeviation, text: capNote });

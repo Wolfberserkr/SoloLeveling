@@ -15,6 +15,7 @@ describe('huginn readiness', () => {
     const r = readiness({ date: TODAY, hrv: 24, rhr: 67, sleepH: 5.73, sleepScore: 68, bodyBattery: 31, sleepStress: 25 }, base30, 8, 0)!;
     expect(r.band).toBe('low');
     expect(r.why.some((w) => /sleep/.test(w))).toBe(true);
+    expect(r.why).toContain('short sleep (5.7 h of 8)');
   });
   it('is ready with strong inputs', () => {
     const r = readiness(good, base30, 8, 0)!;
