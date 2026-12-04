@@ -54,6 +54,8 @@ export const HUGINN = {
     at: '20:00',
     lowForecast: 50,
     nightLeadHours: 2,
+    /** The compute cron interval: a low-forecast alert is judged once now is within this of its send time. */
+    cronMinutes: 30,
     names: { str: 'Strength', end: 'Endurance', rec: 'Recovery', dis: 'Discipline', phy: 'Physique', ord: 'Order' },
     idle: { str: 'no gym sessions', end: 'no rides', rec: 'no restful nights', dis: 'no plan days done', phy: 'no weigh-ins', ord: 'no tasks done' },
     icons: { level: '🛡', overall: '👑', fading: '🍂', forecast: '🌙', other: '🪶' },

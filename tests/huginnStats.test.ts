@@ -260,22 +260,47 @@ describe('diffEvents', () => {
     stats: STATS.map((s) => ({ stat: s, xp: 0, level: 1, lastXpDate: null, fading: false, nextLevelEta: null })),
     overall: { xp: 0, level: 1 },
   });
-  it('low forecast → 20:00 local, or 2 h before a night shift', () => {
+  const low = { kind: 'low_forecast', stat: null, date: '2026-12-04', payload: { score: 45, why: 'night shift + heavy legs today' } };
+  it('low forecast is judged at send time: a morning run raises nothing', () => {
     const result = lowResult();
-    const input = mk({ now: new Date('2026-12-04T14:00:00Z') });
-    const ev = diffEvents(result.stats, 1, result, input);
-    expect(ev).toEqual([{ kind: 'low_forecast', stat: null, date: '2026-12-04', payload: { score: 45, why: 'night shift + heavy legs today' }, sendAfter: '2026-12-05T00:00:00.000Z' }]);
-    const night: ShiftRow = { startsAt: '2026-12-04T21:00:00-04:00', endsAt: '2026-12-05T05:00:00-04:00', kind: 'night' };
-    const ev2 = diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T14:00:00Z'), shifts: [night] }));
-    expect(ev2).toHaveLength(1);
-    expect(ev2[0].sendAfter).toBe('2026-12-04T23:00:00.000Z');
+    expect(diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T14:00:00Z') }))).toEqual([]); // 10:00 local
+    expect(diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T23:29:00Z') }))).toEqual([]); // 19:29 local
+  });
+  it('low forecast from 30 min before 20:00 local → sendAfter 20:00', () => {
+    const result = lowResult();
+    const ev = diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T23:45:00Z') })); // 19:45 local
+    expect(ev).toEqual([{ ...low, sendAfter: '2026-12-05T00:00:00.000Z' }]);
     const late = diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-05T01:30:00Z') }));
     expect(late[0].sendAfter).toBe('2026-12-05T01:30:00.000Z');
+  });
+  it('low forecast 2 h before a night shift when that is earlier', () => {
+    const result = lowResult();
+    const night: ShiftRow = { startsAt: '2026-12-04T21:00:00-04:00', endsAt: '2026-12-05T05:00:00-04:00', kind: 'night' };
+    expect(diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T22:00:00Z'), shifts: [night] }))).toEqual([]); // 18:00 local
+    const ev = diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T22:30:00Z'), shifts: [night] })); // 18:30 local
+    expect(ev).toEqual([{ ...low, sendAfter: '2026-12-04T23:00:00.000Z' }]);
   });
   it('forecast at threshold → no event', () => {
     const result = lowResult();
     result.days[0].forecast!.score = 50;
-    expect(diffEvents(result.stats, 1, result, mk())).toEqual([]);
+    expect(diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T23:45:00Z') }))).toEqual([]);
+  });
+  it('quiet hours: level-up, overall and fading during a planned sleep wait for that wake', () => {
+    const viking = emptyData();
+    for (const d of ['2026-11-01', '2026-11-03', '2026-11-05']) gym(viking, d);
+    const result = replay(mk({ viking, now: noon('2026-11-15') }));
+    const prev = result.stats.map((s) => (s.stat === 'str' ? { ...s, level: s.level - 1, fading: false } : s));
+    const plans = [
+      { date: '2026-11-15', wakeAt: '2026-11-15T11:30:00Z', bedAt: '2026-11-15T03:30:00Z', napFrom: null, napTo: null, shiftKind: 'off' },
+      { date: '2026-11-16', wakeAt: '2026-11-16T11:30:00Z', bedAt: '2026-11-16T03:30:00Z', napFrom: null, napTo: null, shiftKind: 'off' },
+    ];
+    const asleep = diffEvents(prev, result.overall.level - 1, result, mk({ viking, plans, now: new Date('2026-11-16T05:00:00Z') }));
+    expect(asleep.map((e) => [e.kind, e.sendAfter])).toEqual([
+      ['level_up', '2026-11-16T11:30:00.000Z'], ['overall_level_up', '2026-11-16T11:30:00.000Z'], ['fading', '2026-11-16T11:30:00.000Z'],
+    ]);
+    const awake = diffEvents(prev, result.overall.level - 1, result, mk({ viking, plans, now: new Date('2026-11-15T16:00:00Z') }));
+    expect(awake.every((e) => e.sendAfter === '2026-11-15T16:00:00.000Z')).toBe(true);
+    expect(awake).toHaveLength(3);
   });
 });
 

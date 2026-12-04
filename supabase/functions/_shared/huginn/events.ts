@@ -5,23 +5,35 @@ import { idleDays } from './xp.ts';
 
 const A = HUGINN.alerts;
 const HOUR = 3600000;
+const MIN = 60000;
 
-/** 20:00 local on `date`, or `nightLeadHours` before a night shift starting that day if earlier; never before now. */
-function lowForecastAt(input: HuginnInput, date: string): string {
+/** 20:00 local on `date`, or `nightLeadHours` before a night shift starting that day if earlier (ms). */
+function lowForecastAt(input: HuginnInput, date: string): number {
   let t = zonedTime(date, A.at, input.tz).getTime();
   for (const s of input.shifts) {
     if (s.kind === 'night' && localParts(new Date(s.startsAt), input.tz).date === date) {
       t = Math.min(t, Date.parse(s.startsAt) - A.nightLeadHours * HOUR);
     }
   }
-  return new Date(Math.max(t, input.now.getTime())).toISOString();
+  return t;
+}
+
+/** Quiet hours: the wake time of a planned sleep (bedAt ≤ now < wakeAt) `now` falls in, else now. */
+function quietUntil(input: HuginnInput): string {
+  const t = input.now.getTime();
+  for (const p of input.plans) {
+    if (!p.bedAt || !p.wakeAt) continue;
+    const bed = Date.parse(p.bedAt), wake = Date.parse(p.wakeAt);
+    if (bed <= t && t < wake) return new Date(wake).toISOString();
+  }
+  return input.now.toISOString();
 }
 
 /** Events between the previous stored state and this run. First run (`prev` null) → none. */
 export function diffEvents(prev: StatState[] | null, prevOverallLevel: number | null, result: ComputeResult, input: HuginnInput): HuginnEvent[] {
   if (!prev) return [];
   const date = result.today;
-  const now = input.now.toISOString();
+  const now = quietUntil(input);
   const before = new Map(prev.map((p) => [p.stat, p]));
   const out: HuginnEvent[] = [];
   for (const s of result.stats) {
@@ -37,9 +49,14 @@ export function diffEvents(prev: StatState[] | null, prevOverallLevel: number | 
       out.push({ kind: 'fading', stat: s.stat, date, payload: { idleDays: idleDays(s.lastXpDate, date) }, sendAfter: now });
     }
   }
+  // Judged only from one cron interval before the send time, so the text is the forecast at send time.
   const f = result.days.find((d) => d.date === date)?.forecast;
-  if (f && f.score < A.lowForecast) {
-    out.push({ kind: 'low_forecast', stat: null, date, payload: { score: f.score, why: f.why }, sendAfter: lowForecastAt(input, date) });
+  const at = lowForecastAt(input, date);
+  if (f && f.score < A.lowForecast && input.now.getTime() >= at - A.cronMinutes * MIN) {
+    out.push({
+      kind: 'low_forecast', stat: null, date, payload: { score: f.score, why: f.why },
+      sendAfter: new Date(Math.max(at, input.now.getTime())).toISOString(),
+    });
   }
   return out;
 }
