@@ -8,7 +8,7 @@
 // (checklist ticks), viking_docs weights (new dates only) and
 // life_tasks.done_at + updated_at. No DELETE anywhere: stale XP is zeroed.
 // ═════════════════════════════════════════════════════════════════════════
-import { readPrefs, safeTz, shiftKind } from '../lifeLogic.ts';
+import { addDays, readPrefs, safeTz, shiftKind } from '../lifeLogic.ts';
 import { COLLS, emptyData, type Coll, type Settings, type WeightDoc } from '../viking/logic.ts';
 import type { PlanCurrent } from '../viking/planner.ts';
 import { tickWrites, type TickWrite } from './checklist.ts';
@@ -17,7 +17,7 @@ import { currentDay } from './days.ts';
 import { diffEvents, eventText } from './events.ts';
 import { replay } from './replay.ts';
 import {
-  STATS, type ComputeResult, type DayPlanRow, type HealthDay, type HuginnEvent, type HuginnInput, type ShiftRow,
+  STATS, type ComputeResult, type DayPlanRow, type DayRow, type HealthDay, type HuginnEvent, type HuginnInput, type ShiftRow,
   type StatKey, type StatState, type TaskRow, type XpRow,
 } from './types.ts';
 import { mergeWeighIns, type WeighIn } from './weights.ts';
@@ -134,6 +134,13 @@ export function dayRows(userId: string, result: ComputeResult, at: string): Row[
     user_id: userId, local_date: d.date, readiness: d.readiness, forecast: d.forecast, checklist: d.checklist, metrics: d.metrics,
     updated_at: at,
   }));
+}
+
+/** Day rows to upsert: every day on the first run (no stored huginn_stats rows), else the last `writeDays` (today included). */
+export function daysToWrite(days: DayRow[], today: string, firstRun: boolean): DayRow[] {
+  if (firstRun) return days;
+  const from = addDays(today, -(S.writeDays - 1));
+  return days.filter((d) => d.date >= from);
 }
 
 /** The six stats plus `all` (the overall level; its last_xp_date is the latest of any stat). */
@@ -280,7 +287,7 @@ export async function compute(db: Db, owner: Owner, now: Date = new Date()): Pro
   }
 
   const at = new Date().toISOString();
-  const days = dayRows(uid, result, at);
+  const days = dayRows(uid, { ...result, days: daysToWrite(result.days, result.today, prev === null) }, at);
   await upsertAll(db, 'huginn_days', days, 'user_id,local_date');
   await upsertAll(db, 'huginn_xp', xpUpserts(uid, result.xp, storedXp), 'user_id,local_date,stat,source,ref');
   await upsertAll(db, 'huginn_stats', statRows(uid, result, at), 'user_id,stat');

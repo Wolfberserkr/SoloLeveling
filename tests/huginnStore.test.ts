@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyWrites, chunks, dayRows, eventRows, inputFromRows, insertedEvents, prevFromRows, statRows, xpUpserts, type MergeDoc, type SourceRows,
+  applyWrites, chunks, dayRows, daysToWrite, eventRows, inputFromRows, insertedEvents, prevFromRows, statRows, xpUpserts, type MergeDoc, type SourceRows,
 } from '../supabase/functions/_shared/huginn/store.ts';
 import type { ComputeResult, HuginnEvent, XpRow } from '../supabase/functions/_shared/huginn/types.ts';
 
@@ -145,6 +145,17 @@ describe('statRows / dayRows', () => {
     expect(dayRows(U, result, AT)).toEqual([
       { user_id: U, local_date: '2026-12-04', readiness: null, forecast: null, checklist: [], metrics: { hrv: 24 }, updated_at: AT },
     ]);
+  });
+});
+
+describe('daysToWrite', () => {
+  const days = ['2026-11-01', '2026-11-04', '2026-11-05', '2026-11-20', '2026-12-04']
+    .map((date) => ({ date, readiness: null, forecast: null, checklist: [], metrics: null }));
+  it('later runs write only the last 30 days (today and the 29 before)', () => {
+    expect(daysToWrite(days, '2026-12-04', false).map((d) => d.date)).toEqual(['2026-11-05', '2026-11-20', '2026-12-04']);
+  });
+  it('first run (no stored huginn_stats rows) writes every day', () => {
+    expect(daysToWrite(days, '2026-12-04', true)).toEqual(days);
   });
 });
 

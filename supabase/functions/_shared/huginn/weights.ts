@@ -1,3 +1,4 @@
+import { addDays } from '../lifeLogic.ts';
 import type { WeightDoc } from '../viking/logic.ts';
 import { HUGINN } from './config.ts';
 
@@ -6,11 +7,16 @@ export type WeighIn = { date: string; kg: number };
 const W = HUGINN.weights;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Validates the `weighIns` body of a `weights` request. Throws a plain Error on anything malformed. */
-export function parseWeighIns(raw: unknown): WeighIn[] {
+/**
+ * Validates the `weighIns` body of a `weights` request. Throws a plain Error on anything malformed.
+ * Weigh-ins dated after today + maxFutureDays or before today − maxPastDays are dropped (`today`: ISO date).
+ */
+export function parseWeighIns(raw: unknown, today: string): WeighIn[] {
   if (!Array.isArray(raw)) throw new Error('weighIns must be an array');
   if (raw.length > W.maxBatch) throw new Error(`at most ${W.maxBatch} weigh-ins per request`);
-  return raw.map((x, i) => {
+  const latest = addDays(today, W.maxFutureDays);
+  const earliest = addDays(today, -W.maxPastDays);
+  return raw.map((x, i): WeighIn => {
     const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
     const date = r.date, kg = r.kg;
     if (typeof date !== 'string' || !DATE_RE.test(date) || Number.isNaN(Date.parse(`${date}T12:00:00Z`))) {
@@ -20,7 +26,7 @@ export function parseWeighIns(raw: unknown): WeighIn[] {
       throw new Error(`weighIns[${i}].kg must be a number between ${W.minKg} and ${W.maxKg}`);
     }
     return { date, kg };
-  });
+  }).filter((w) => w.date >= earliest && w.date <= latest);
 }
 
 /**

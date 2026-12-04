@@ -26,21 +26,31 @@ describe('mergeWeighIns', () => {
   });
 });
 
+const T = '2026-12-04';
+
 describe('parseWeighIns', () => {
   it('accepts well-formed weigh-ins', () => {
-    expect(parseWeighIns([{ date: '2026-12-04', kg: 98.2 }])).toEqual([{ date: '2026-12-04', kg: 98.2 }]);
+    expect(parseWeighIns([{ date: '2026-12-04', kg: 98.2 }], T)).toEqual([{ date: '2026-12-04', kg: 98.2 }]);
   });
 
   it('rejects a non-array, bad dates and implausible weights', () => {
-    expect(() => parseWeighIns(null)).toThrow();
-    expect(() => parseWeighIns([{ date: '4 Dec', kg: 98 }])).toThrow();
-    expect(() => parseWeighIns([{ date: '2026-12-04', kg: 'heavy' }])).toThrow();
-    expect(() => parseWeighIns([{ date: '2026-12-04', kg: 5 }])).toThrow();
-    expect(() => parseWeighIns([{ date: '2026-12-04', kg: Number.NaN }])).toThrow();
+    expect(() => parseWeighIns(null, T)).toThrow();
+    expect(() => parseWeighIns([{ date: '4 Dec', kg: 98 }], T)).toThrow();
+    expect(() => parseWeighIns([{ date: '2026-12-04', kg: 'heavy' }], T)).toThrow();
+    expect(() => parseWeighIns([{ date: '2026-12-04', kg: 5 }], T)).toThrow();
+    expect(() => parseWeighIns([{ date: '2026-12-04', kg: Number.NaN }], T)).toThrow();
   });
 
   it('rejects an oversized batch', () => {
     const many = Array.from({ length: 1001 }, () => ({ date: '2026-12-04', kg: 98 }));
-    expect(() => parseWeighIns(many)).toThrow();
+    expect(() => parseWeighIns(many, T)).toThrow();
+  });
+
+  it('drops weigh-ins dated after today + 1 or before today − 400', () => {
+    const ins = [
+      { date: '2026-12-06', kg: 98 }, { date: '2026-12-05', kg: 98.1 }, { date: T, kg: 98.2 },
+      { date: '2025-10-30', kg: 99 }, { date: '2025-10-29', kg: 99.1 }, { date: '1970-01-01', kg: 99.2 },
+    ];
+    expect(parseWeighIns(ins, T)).toEqual([{ date: '2026-12-05', kg: 98.1 }, { date: T, kg: 98.2 }, { date: '2025-10-30', kg: 99 }]);
   });
 });

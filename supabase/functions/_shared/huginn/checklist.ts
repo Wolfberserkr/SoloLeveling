@@ -97,14 +97,19 @@ export function tickWrites(itemId: string, done: boolean, date: string, now: Dat
     const t = input.tasks.find((x) => x.id === id);
     if (!t) throw new Error(`unknown task: ${id}`);
     if (done) return [{ kind: 'task', id, doneAt: now.toISOString() }];
+    if (!t.doneAt) throw new Error('task is not done');
     if (doneDay(t, input) !== date) throw new Error('a task done on an earlier day cannot be unticked');
     return [{ kind: 'task', id, doneAt: null }];
   }
   if (itemId === 'fuel:water') {
-    return [{ kind: 'viking', coll: 'nutrition', docId: date, patch: { date, water: done ? C.waterL : 0 } }];
+    // Untick takes one target off, so a partial amount typed in THE SYSTEM isn't wiped.
+    const current = input.viking.nutrition[date]?.water ?? 0;
+    const water = done ? C.waterL : Math.max(0, Math.round((current - C.waterL) * 10) / 10);
+    return [{ kind: 'viking', coll: 'nutrition', docId: date, patch: { date, water } }];
   }
   if (itemId === 'fuel:supps') {
-    const supps: Record<string, boolean> = {};
+    // mergeDoc replaces `supps` whole: keep keys THE SYSTEM stores beyond SUPPS.
+    const supps: Record<string, boolean> = { ...(input.viking.recovery[date]?.supps ?? {}) };
     for (const [k] of SUPPS) supps[k] = done;
     return [{ kind: 'viking', coll: 'recovery', docId: date, patch: { date, supps } }];
   }

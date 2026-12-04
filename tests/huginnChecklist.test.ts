@@ -73,4 +73,32 @@ describe('huginn checklist', () => {
     const tasks = [task({ id: 'abc', dueOn: D, doneAt: '2026-12-03T15:00:00Z' })];
     expect(() => tickWrites('task:abc', false, D, now, mk({ tasks }))).toThrow();
   });
+  it('unticking a task that was never done says so', () => {
+    const now = new Date('2026-12-04T18:00:00Z');
+    const tasks = [task({ id: 'abc', dueOn: D })];
+    expect(() => tickWrites('task:abc', false, D, now, mk({ tasks }))).toThrow('task is not done');
+  });
+  it('water untick takes one target off, keeping the rest of a typed amount', () => {
+    const now = new Date('2026-12-04T18:00:00Z');
+    const water = (w: number | undefined) => {
+      const viking = emptyData();
+      viking.nutrition[D] = { date: D, ...(w === undefined ? {} : { water: w }) };
+      return (tickWrites('fuel:water', false, D, now, mk({ viking }))[0] as unknown as { patch: { water: number } }).patch.water;
+    };
+    expect(water(5.2)).toBe(1.7);
+    expect(water(3.5)).toBe(0);
+    expect(water(2)).toBe(0);
+    expect(water(undefined)).toBe(0);
+    expect(tickWrites('fuel:water', false, D, now, mk())).toEqual([{ kind: 'viking', coll: 'nutrition', docId: D, patch: { date: D, water: 0 } }]);
+  });
+  it('supps tick keeps keys THE SYSTEM stores beyond SUPPS', () => {
+    const now = new Date('2026-12-04T18:00:00Z');
+    const viking = emptyData();
+    viking.recovery[D] = { date: D, supps: { creatine: false, ashwa: true } };
+    const patch = (tickWrites('fuel:supps', true, D, now, mk({ viking }))[0] as unknown as { patch: { supps: Record<string, boolean> } }).patch;
+    expect(patch.supps.ashwa).toBe(true);
+    expect(SUPPS.every(([k]) => patch.supps[k] === true)).toBe(true);
+    const off = (tickWrites('fuel:supps', false, D, now, mk({ viking }))[0] as unknown as { patch: { supps: Record<string, boolean> } }).patch;
+    expect(off.supps).toEqual({ ashwa: true, ...Object.fromEntries(SUPPS.map(([k]) => [k, false])) });
+  });
 });

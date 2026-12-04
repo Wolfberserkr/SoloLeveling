@@ -68,7 +68,8 @@ export const HUGINN = {
     other: 'Huginn update',
   },
   /** Weigh-ins uploaded from the phone (Health Connect). */
-  weights: { minKg: 20, maxKg: 400, maxBatch: 1000 },
-  /** Database paging and write batch sizes for the edge function. */
-  store: { page: 1000, chunk: 500 },
+  /** Dates outside [today − maxPastDays, today + maxFutureDays] are dropped. */
+  weights: { minKg: 20, maxKg: 400, maxBatch: 1000, maxFutureDays: 1, maxPastDays: 400 },
+  /** Database paging and write batch sizes for the edge function; huginn_days rows rewritten per run after the first. */
+  store: { page: 1000, chunk: 500, writeDays: 30 },
 } as const;

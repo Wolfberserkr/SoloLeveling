@@ -13,6 +13,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { CORS_HEADERS, HttpError, json, requireUser } from '../_shared/auth.ts';
 import { addWeighIns, applyTick, compute, InputError, loadOwner } from '../_shared/huginn/store.ts';
 import { parseWeighIns } from '../_shared/huginn/weights.ts';
+import { localParts, safeTz } from '../_shared/lifeLogic.ts';
 // The compare-and-set viking_docs merge every life-bot writer uses (retries a lost updated_at race).
 import { mergeDoc } from '../life-bot/viking.ts';
 
@@ -59,7 +60,8 @@ Deno.serve(async (req) => {
         if (viaCron) throw new HttpError(403, 'weights needs the owner\'s session');
         let weighIns;
         try {
-          weighIns = parseWeighIns(body.weighIns);
+          // Local calendar date; the ±window in parseWeighIns absorbs a wake-to-wake day boundary.
+          weighIns = parseWeighIns(body.weighIns, localParts(new Date(), safeTz(owner.timezone)).date);
         } catch (err) {
           throw new HttpError(400, err instanceof Error ? err.message : String(err));
         }
