@@ -287,20 +287,29 @@ export async function compute(db: Db, owner: Owner, now: Date = new Date()): Pro
   return { today: result.today, events: fresh.length, day: days.find((d) => d.local_date === result.today) ?? null };
 }
 
-/** Shallow merge `patch` into a viking doc (data || patch), creating it if missing. */
-async function mergeVikingDoc(db: Db, userId: string, coll: string, docId: string, patch: Row): Promise<void> {
-  const { data: row, error } = await db.from(VIKING).select('data').eq('user_id', userId).eq('coll', coll).eq('doc_id', docId).maybeSingle();
-  fail(`${coll}/${docId} read failed`, error);
-  const base = (row?.data && typeof row.data === 'object' ? row.data : {}) as Row;
-  const { error: e2 } = await db.from(VIKING).upsert(
-    { user_id: userId, coll, doc_id: docId, data: { ...base, ...patch }, updated_at: new Date().toISOString() },
-    { onConflict: 'user_id,coll,doc_id' },
-  );
-  fail(`${coll}/${docId} write failed`, e2);
+/**
+ * life-bot's compare-and-set `mergeDoc` (supabase/functions/life-bot/viking.ts): data = data || patch,
+ * retried on a lost updated_at race, bumping updated_at; inserts the doc when missing and `insert` is set.
+ * Passed in by the edge function rather than imported here, so this module stays free of life-bot's
+ * Deno-only modules (Telegram, Google bridge) and remains testable under vitest/tsc.
+ */
+export type MergeDoc = (db: Db, userId: string, coll: string, id: string, patch: Row, insert?: boolean) => Promise<boolean>;
+
+/** Applies tick writes: viking patches through `merge` (insert when missing), task done_at + updated_at. */
+export async function applyWrites(db: Db, userId: string, writes: TickWrite[], merge: MergeDoc): Promise<void> {
+  for (const w of writes) {
+    if (w.kind === 'viking') {
+      await merge(db, userId, w.coll, w.docId, w.patch, true);
+    } else {
+      const { error } = await db.from('life_tasks').update({ done_at: w.doneAt, updated_at: new Date().toISOString() })
+        .eq('id', w.id).eq('user_id', userId);
+      fail(`life_tasks ${w.id} update failed`, error);
+    }
+  }
 }
 
 /** Applies one checklist tick for the current day. Throws InputError for an item that can't be ticked. */
-export async function applyTick(db: Db, owner: Owner, itemId: string, done: boolean, now: Date = new Date()): Promise<TickWrite[]> {
+export async function applyTick(db: Db, owner: Owner, itemId: string, done: boolean, merge: MergeDoc, now: Date = new Date()): Promise<TickWrite[]> {
   const input = await loadInput(db, owner, now);
   const date = currentDay(now, input.plans, input.tz);
   let writes: TickWrite[];
@@ -309,15 +318,7 @@ export async function applyTick(db: Db, owner: Owner, itemId: string, done: bool
   } catch (err) {
     throw new InputError(err instanceof Error ? err.message : String(err));
   }
-  for (const w of writes) {
-    if (w.kind === 'viking') {
-      await mergeVikingDoc(db, owner.userId, w.coll, w.docId, w.patch);
-    } else {
-      const { error } = await db.from('life_tasks').update({ done_at: w.doneAt, updated_at: new Date().toISOString() })
-        .eq('id', w.id).eq('user_id', owner.userId);
-      fail(`life_tasks ${w.id} update failed`, error);
-    }
-  }
+  await applyWrites(db, owner.userId, writes, merge);
   return writes;
 }
 

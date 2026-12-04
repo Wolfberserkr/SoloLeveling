@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chunks, dayRows, eventRows, inputFromRows, insertedEvents, prevFromRows, statRows, xpUpserts, type SourceRows,
+  applyWrites, chunks, dayRows, eventRows, inputFromRows, insertedEvents, prevFromRows, statRows, xpUpserts, type MergeDoc, type SourceRows,
 } from '../supabase/functions/_shared/huginn/store.ts';
 import type { ComputeResult, HuginnEvent, XpRow } from '../supabase/functions/_shared/huginn/types.ts';
 
@@ -187,5 +187,36 @@ describe('chunks', () => {
   it('splits into batches', () => {
     expect(chunks([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(chunks([], 2)).toEqual([]);
+  });
+});
+
+describe('applyWrites', () => {
+  it('viking patches go through the compare-and-set merge (insert when missing); tasks update done_at + updated_at for the owner', async () => {
+    const merges: unknown[][] = [];
+    const merge: MergeDoc = async (...args) => { merges.push(args); return true; };
+    const calls: Array<{ table: string; update: Record<string, unknown>; eq: Array<[string, unknown]> }> = [];
+    const db = {
+      from(table: string) {
+        return {
+          update(update: Record<string, unknown>) {
+            const call = { table, update, eq: [] as Array<[string, unknown]> };
+            calls.push(call);
+            const chain = { eq(col: string, v: unknown) { call.eq.push([col, v]); return Object.assign(Promise.resolve({ error: null }), chain); } };
+            return chain;
+          },
+          upsert() { throw new Error('tick writes must not upsert viking_docs directly'); },
+        };
+      },
+    };
+    await applyWrites(db, U, [
+      { kind: 'viking', coll: 'nutrition', docId: '2026-12-04', patch: { date: '2026-12-04', water: 3.5 } },
+      { kind: 'task', id: 't1', doneAt: '2026-12-04T16:00:00.000Z' },
+    ], merge);
+    expect(merges).toEqual([[db, U, 'nutrition', '2026-12-04', { date: '2026-12-04', water: 3.5 }, true]]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].table).toBe('life_tasks');
+    expect(calls[0].update.done_at).toBe('2026-12-04T16:00:00.000Z');
+    expect(typeof calls[0].update.updated_at).toBe('string');
+    expect(calls[0].eq).toEqual([['id', 't1'], ['user_id', U]]);
   });
 });

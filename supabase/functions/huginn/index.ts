@@ -13,6 +13,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { CORS_HEADERS, HttpError, json, requireUser } from '../_shared/auth.ts';
 import { addWeighIns, applyTick, compute, InputError, loadOwner } from '../_shared/huginn/store.ts';
 import { parseWeighIns } from '../_shared/huginn/weights.ts';
+// The compare-and-set viking_docs merge every life-bot writer uses (retries a lost updated_at race).
+import { mergeDoc } from '../life-bot/viking.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
@@ -49,7 +51,7 @@ Deno.serve(async (req) => {
         if (typeof body.itemId !== 'string' || typeof body.done !== 'boolean') {
           throw new HttpError(400, 'tick needs itemId (string) and done (boolean)');
         }
-        await applyTick(db, owner, body.itemId, body.done);
+        await applyTick(db, owner, body.itemId, body.done, mergeDoc);
         const r = await compute(db, owner);
         return json(r.day);
       }
