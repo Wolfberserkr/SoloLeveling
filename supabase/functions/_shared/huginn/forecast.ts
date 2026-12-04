@@ -13,6 +13,10 @@ export type ForecastArgs = {
   todayScore: number;
   last7: number[];
   hrvLast7: number[];
+  /** Resting HR of the last 7 days (oldest first, days without a value left out). */
+  rhrLast7: number[];
+  /** Sleep hours of the last 7 days (oldest first, days without a value left out). */
+  sleepLast7: number[];
   plans: DayPlanRow[];
   shifts: ShiftRow[];
   sleepNeedH: number;
@@ -32,24 +36,36 @@ function slope(v: number[]): number {
   return num / den;
 }
 
+/**
+ * Tonight's planned sleep, from THE SYSTEM's planDay rows: row D+1's main sleep (its bedAt is the
+ * bedtime before D+1's wakeAt) plus the nap stored on row D (a nap before tonight's shift).
+ * Either row missing → null (no sleep adjustment).
+ */
 function plannedSleepH(date: string, plans: DayPlanRow[]): number | null {
-  const bed = plans.find((p) => p.date === date)?.bedAt;
+  const today = plans.find((p) => p.date === date);
   const next = plans.find((p) => p.date === addDays(date, 1));
-  if (!bed || !next?.wakeAt) return null;
-  let h = (Date.parse(next.wakeAt) - Date.parse(bed)) / HOUR;
-  if (next.napFrom && next.napTo) h += (Date.parse(next.napTo) - Date.parse(next.napFrom)) / HOUR;
+  if (!today || !next?.bedAt || !next.wakeAt) return null;
+  let h = (Date.parse(next.wakeAt) - Date.parse(next.bedAt)) / HOUR;
+  if (today.napFrom && today.napTo) h += (Date.parse(today.napTo) - Date.parse(today.napFrom)) / HOUR;
   return Number.isFinite(h) ? h : null;
+}
+
+/** Adjustment for a 7-day trend: least-squares slope over ≥ minPoints values. */
+function trend(values: number[], c: { minPoints: number; up: number; down: number }, upWhy: string, downWhy: string): { v: number; why: string } | null {
+  if (values.length < c.minPoints) return null;
+  const s = slope(values);
+  return s > 0 ? { v: c.up, why: upWhy } : s < 0 ? { v: c.down, why: downWhy } : null;
 }
 
 export function forecast(a: ForecastArgs): Forecast {
   const base = a.last7.length ? C.baseWeights.today * a.todayScore + C.baseWeights.week * mean(a.last7) : a.todayScore;
   const adj: Array<{ v: number; why: string }> = [];
 
-  if (a.hrvLast7.length >= C.hrv.minPoints) {
-    const s = slope(a.hrvLast7);
-    if (s > 0) adj.push({ v: C.hrv.up, why: C.words.hrvUp });
-    else if (s < 0) adj.push({ v: C.hrv.down, why: C.words.hrvDown });
-  }
+  for (const t of [
+    trend(a.hrvLast7, C.hrv, C.words.hrvUp, C.words.hrvDown),
+    trend(a.rhrLast7, C.rhr, C.words.rhrUp, C.words.rhrDown),
+    trend(a.sleepLast7, C.sleep, C.words.sleepUp, C.words.sleepDown),
+  ]) if (t) adj.push(t);
 
   const slept = plannedSleepH(a.date, a.plans);
   if (slept !== null && slept < a.sleepNeedH) adj.push({ v: (a.sleepNeedH - slept) * C.sleepPerHourShort, why: C.words.shortSleep });

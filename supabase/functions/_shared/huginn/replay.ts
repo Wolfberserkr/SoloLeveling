@@ -48,10 +48,11 @@ function dayRow(input: HuginnInput, date: string, health: Map<string, HealthDay>
   let f = null;
   if (r) {
     const week = Array.from({ length: 7 }, (_, i) => addDays(date, i - 6));
+    const series = (k: 'hrv' | 'rhr' | 'sleepH') => week.map((d) => health.get(d)?.[k]).filter((v): v is number => typeof v === 'number');
     f = forecast({
       date, tz: input.tz, todayScore: r.score,
       last7: week.map((d) => scores.get(d)).filter((s): s is number => typeof s === 'number'),
-      hrvLast7: week.map((d) => health.get(d)?.hrv).filter((v): v is number => typeof v === 'number'),
+      hrvLast7: series('hrv'), rhrLast7: series('rhr'), sleepLast7: series('sleepH'),
       plans: input.plans, shifts: input.shifts, sleepNeedH: input.sleepNeedH, todayLoad: todayLoad(input, date),
     });
   }

@@ -185,6 +185,13 @@ describe('replay: day rows', () => {
     viking.rides.r = { date: '2026-12-04', type: 'easy', minutes: 40 };
     expect(replay(mk({ health, planCurrent, viking })).days[0].forecast!.why).toBe('steady');
   });
+  it('forecast gets the last-7 resting HR and sleep-hours series', () => {
+    const days = ['2026-12-02', '2026-12-03', '2026-12-04'];
+    const rhr = replay(mk({ health: days.map((date, i) => ({ date, rhr: 52 + 2 * i })) }));
+    expect(rhr.days.at(-1)!.forecast!.why).toBe('resting HR rising');
+    const sleep = replay(mk({ health: days.map((date, i) => ({ date, sleepH: 8 - i })) }));
+    expect(sleep.days.at(-1)!.forecast!.why).toBe('sleep trending down');
+  });
 });
 
 describe('replay: determinism', () => {

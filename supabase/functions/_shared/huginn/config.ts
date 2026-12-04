@@ -24,6 +24,10 @@ export const HUGINN = {
   forecast: {
     baseWeights: { today: 0.6, week: 0.4 },
     hrv: { minPoints: 3, up: 3, down: -3 },
+    /** 7-day resting-HR direction: rising is bad. */
+    rhr: { minPoints: 3, up: -2, down: 2 },
+    /** 7-day sleep-hours direction: falling is bad. */
+    sleep: { minPoints: 3, up: 2, down: -2 },
     sleepPerHourShort: -6,
     load: { legs: -8, upper: -5, hardRide: -8, deloadFactor: 0.5 },
     nightShift: -5,
@@ -32,6 +36,7 @@ export const HUGINN = {
     words: {
       nightShift: 'night shift', legs: 'heavy legs today', upper: 'upper body today', hardRide: 'hard ride today',
       shortSleep: 'short sleep planned', hrvUp: 'HRV trending up', hrvDown: 'HRV trending down',
+      rhrUp: 'resting HR rising', rhrDown: 'resting HR falling', sleepUp: 'sleep trending up', sleepDown: 'sleep trending down',
     },
   },
   xp: {
