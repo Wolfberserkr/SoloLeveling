@@ -83,7 +83,7 @@ export function readiness(day: HealthDay | undefined, base: Baseline, sleepNeedH
   const text: Record<Key, (v: number) => string> = {
     hrv: (v) => (v < C.zMid ? 'HRV below your normal' : 'HRV above your normal'),
     rhr: (v) => (v < C.zMid ? 'resting heart rate above your normal' : 'resting heart rate below your normal'),
-    sleepH: () => `short sleep (${Math.round((day.sleepH as number) * 10) / 10} h of ${sleepNeedH})`,
+    sleepH: (v) => `${v < C.zMid ? 'short sleep' : 'full sleep'} (${Math.round((day.sleepH as number) * 10) / 10} h of ${sleepNeedH})`,
     sleepScore: (v) => (v < C.zMid ? 'poor sleep quality' : 'good sleep quality'),
     bodyBattery: (v) => (v < C.zMid ? 'low body battery' : 'good body battery'),
     sleepStress: (v) => (v < C.zMid ? 'stressed sleep' : 'calm sleep'),

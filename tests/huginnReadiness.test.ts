@@ -21,6 +21,7 @@ describe('huginn readiness', () => {
     expect(r.score).toBeGreaterThanOrEqual(75);
     expect(r.band).toBe('ready');
     expect(r.calibrating).toBe(false);
+    expect(r.why.join('|')).not.toMatch(/short sleep/);
   });
   it('caps at 60 on UNBALANCED HRV status', () => {
     expect(readiness({ ...good, hrvStatus: 'UNBALANCED' }, base30, 8, 0)!.score).toBeLessThanOrEqual(60);
