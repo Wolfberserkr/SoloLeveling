@@ -88,6 +88,17 @@ describe('replay: physique', () => {
     expect(rows(at16, 'phy', 'decay')).toHaveLength(2);
     expect(stat(at16, 'phy').xp).toBeLessThan(25);
   });
+  it('waist entries: +10 once per ISO week, ref = the ISO week; replay starts at the first waist entry', () => {
+    const viking = emptyData();
+    for (const d of ['2026-11-10', '2026-11-12', '2026-11-17']) viking.waist[d] = { date: d, cm: 100 };
+    const r = replay(mk({ viking, now: noon('2026-11-20') }));
+    expect(r.days[0].date).toBe('2026-11-10');
+    expect(rows(r, 'phy', 'waist')).toEqual([
+      { date: '2026-11-10', stat: 'phy', amount: 10, source: 'waist', ref: '2026-W46' },
+      { date: '2026-11-17', stat: 'phy', amount: 10, source: 'waist', ref: '2026-W47' },
+    ]);
+    expect(stat(r, 'phy').xp).toBe(20);
+  });
   it('weigh-in once per ISO week, toward the band, checkpoint met once', () => {
     const viking = emptyData();
     viking.settings = { startDate: '2026-08-03', startWeight: 102, phaseMode: 'auto', kcalAdjust: 0 }; // Monday; wk 13 = 26 Oct–1 Nov
@@ -128,6 +139,16 @@ describe('grantsFor', () => {
     expect(g.map((x) => [x.source, x.amount, x.ref])).toEqual([['sleep', 15, D], ['hrv', 10, D], ['calm_sleep', 5, D]]);
     const few = grantsFor(mk({ health: health.slice(-5) }), D, emptyDay(D)).filter((x) => x.source === 'hrv');
     expect(few).toEqual([]);
+  });
+  it('recovery: HRV status BALANCED earns the HRV XP even below the mean or without a baseline', () => {
+    const D = '2026-11-30';
+    const health: HealthDay[] = [];
+    for (let i = 20; i >= 1; i--) health.push({ date: addDays(D, -i), hrv: 50 });
+    const hrvXp = (h: HealthDay[]) => grantsFor(mk({ health: h }), D, emptyDay(D)).filter((x) => x.source === 'hrv').map((x) => [x.amount, x.ref]);
+    expect(hrvXp([...health, { date: D, hrv: 45, hrvStatus: 'BALANCED' }])).toEqual([[10, D]]);
+    expect(hrvXp([...health, { date: D, hrv: 45, hrvStatus: 'UNBALANCED' }])).toEqual([]);
+    expect(hrvXp([{ date: D, hrv: 45, hrvStatus: 'BALANCED' }])).toEqual([[10, D]]);
+    expect(hrvXp([{ date: D, hrv: 45, hrvStatus: 'LOW' }])).toEqual([]);
   });
   it('order: task done counts on its wake-to-wake day', () => {
     const plans = [

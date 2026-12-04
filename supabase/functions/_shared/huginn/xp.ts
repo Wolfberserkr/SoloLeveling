@@ -3,7 +3,7 @@ import { BENCHMARKS, type Benchmark } from '../viking/bikePlan.ts';
 import { CPS, SESS, type Checkpoint } from '../viking/data.ts';
 import {
   best, dn, viking,
-  type BenchDoc, type CycleDoc, type RideDoc, type Viking, type VikingData, type WeightDoc, type WorkoutDoc,
+  type BenchDoc, type CycleDoc, type RideDoc, type Viking, type VikingData, type WaistDoc, type WeightDoc, type WorkoutDoc,
 } from '../viking/logic.ts';
 import { isoWeek } from './checklist.ts';
 import { HUGINN } from './config.ts';
@@ -63,6 +63,7 @@ export type Prepared = {
   cycle: Docs<CycleDoc>;
   benchmarks: Docs<BenchDoc>;
   weights: Docs<WeightDoc>;
+  waist: Docs<WaistDoc>;
   /** Plan helpers, only when settings (startDate) exist. */
   V: Viking | null;
   /** Checkpoint name → first date a weigh-in landed in its band within its week or earlier. */
@@ -82,7 +83,7 @@ export function prepare(v: VikingData): Prepared {
   }
   return {
     workouts: sortedDocs(v.workouts), rides: sortedDocs(v.rides), cycle: sortedDocs(v.cycle),
-    benchmarks: sortedDocs(v.benchmarks), weights, V, cpMet,
+    benchmarks: sortedDocs(v.benchmarks), weights, waist: sortedDocs(v.waist), V, cpMet,
   };
 }
 
@@ -141,7 +142,10 @@ function recovery(input: HuginnInput, date: string, add: Add) {
   const h = input.health.find((x) => x.date === date);
   if (!h) return;
   if (typeof h.sleepH === 'number' && h.sleepH >= input.sleepNeedH) add('rec', X.rec.sleep, 'sleep', date);
-  if (typeof h.hrv === 'number') {
+  // "HRV within or above the balanced range": Garmin's BALANCED status, or HRV ≥ the baseline mean.
+  const balanced = typeof h.hrvStatus === 'string' && (X.rec.hrvStatuses as readonly string[]).includes(h.hrvStatus.toUpperCase());
+  if (balanced) add('rec', X.rec.hrv, 'hrv', date);
+  else if (typeof h.hrv === 'number') {
     const base = baseline(input.health, date);
     if (base.days >= HUGINN.readiness.minBaselineDays && base.hrv && h.hrv >= base.hrv.mean) add('rec', X.rec.hrv, 'hrv', date);
   }
@@ -168,6 +172,8 @@ function physique(P: Prepared, date: string, add: Add) {
   const from = addDays(date, -13); // covers this ISO week and the previous one
   const ws = P.weights.filter((w) => w.date >= from && w.date <= date);
   if (ws.some((w) => w.date === date) && !ws.some((w) => w.date < date && isoWeek(w.date) === wk)) add('phy', X.phy.weighIn, 'weigh_in', wk);
+  const waist = P.waist.filter((w) => w.date >= from && w.date <= date);
+  if (waist.some((w) => w.date === date) && !waist.some((w) => w.date < date && isoWeek(w.date) === wk)) add('phy', X.phy.waist, 'waist', wk);
   const V = P.V;
   if (!V) return;
   for (const cp of CPS) if (P.cpMet.get(cp.n) === date) add('phy', X.phy.checkpoint, 'checkpoint', cp.n);

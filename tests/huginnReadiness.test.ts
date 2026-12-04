@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseline, band, readiness, trainingLoad } from '../supabase/functions/_shared/huginn/readiness.ts';
+import { baseline, band, loadPoints, readiness, trainingLoad } from '../supabase/functions/_shared/huginn/readiness.ts';
 import { addDays } from '../supabase/functions/_shared/lifeLogic.ts';
 import { emptyData } from '../supabase/functions/_shared/viking/logic.ts';
 import type { HealthDay } from '../supabase/functions/_shared/huginn/types.ts';
@@ -57,5 +57,28 @@ describe('huginn readiness', () => {
     v.workouts.a = { date: '2026-12-03', session: 'A', week: 1, phase: 'base', deload: false, entries: [], savedAt: 0 } as never;
     v.rides.b = { date: '2026-12-02', type: 'hard', minutes: 60 };
     expect(trainingLoad(v, TODAY)).toBe(12);
+  });
+  it('ride load > 150 adds +4 yesterday / +2 two days ago on top of the ride type', () => {
+    const v = emptyData();
+    v.rides.a = { date: '2026-12-03', type: 'easy', minutes: 90, load: 160 } as never;
+    expect(trainingLoad(v, TODAY)).toBe(3 + 4);
+    v.rides.b = { date: '2026-12-02', type: 'hard', minutes: 60, load: 220 } as never;
+    expect(trainingLoad(v, TODAY)).toBe(3 + 4 + 4 + 2);
+    v.rides.c = { date: '2026-12-02', type: 'easy', minutes: 30, load: 150 } as never;
+    expect(trainingLoad(v, TODAY)).toBe(3 + 4 + 4 + 2 + 1.5);
+  });
+  it('loadPoints splits out yesterday', () => {
+    const v = emptyData();
+    v.workouts.a = { date: '2026-12-02', session: 'UA', week: 1, phase: '1', deload: false, entries: [], savedAt: 0 } as never;
+    v.rides.b = { date: '2026-12-02', type: 'hard', minutes: 60 };
+    v.rides.c = { date: '2026-12-03', type: 'easy', minutes: 40 };
+    expect(loadPoints(v, TODAY)).toEqual({ total: 4 + 4 + 3, yesterday: 3 });
+  });
+  it('"heavy training yesterday" only when yesterday alone reaches the heavy threshold', () => {
+    expect(readiness(good, base30, 8, 8, 8)!.why).toContain('heavy training yesterday');
+    const twoDaysAgo = readiness(good, base30, 8, 8, 0)!.why;
+    expect(twoDaysAgo).toContain('recent training load');
+    expect(twoDaysAgo).not.toContain('heavy training yesterday');
+    expect(readiness(good, base30, 8, 11, 3)!.why).toContain('recent training load');
   });
 });

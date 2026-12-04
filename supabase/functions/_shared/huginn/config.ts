@@ -16,7 +16,10 @@ export const HUGINN = {
       gym: { yesterday: 8, twoDaysAgo: 4 },
       hardRide: { yesterday: 8, twoDaysAgo: 4 },
       easyRide: { yesterday: 3, twoDaysAgo: 1.5 },
+      /** A ride whose training `load` is above `over` adds these on top of its easy/hard points. */
+      rideLoad: { over: 150, yesterday: 4, twoDaysAgo: 2 },
       maxPenalty: 15,
+      /** Yesterday's points at or above this read "heavy training yesterday"; below, "recent training load". */
       heavyPts: 8,
     },
     why: { max: 3, minDeviation: 10, loadScale: 4, capDeviation: 100 },
@@ -42,9 +45,11 @@ export const HUGINN = {
   xp: {
     str: { session: 40, pr: 20 },
     end: { z2PerMin: 1, easyZ2Factor: 0.5, ride: 15, bench: 40 },
-    rec: { sleep: 15, hrv: 10, calmSleep: 5, calmSleepStressBelow: 20 },
+    /** HRV XP: hrvStatus in `hrvStatuses` (Garmin's balanced range), or HRV ≥ the 30-day mean once the baseline is ready. */
+    rec: { sleep: 15, hrv: 10, hrvStatuses: ['BALANCED'], calmSleep: 5, calmSleepStressBelow: 20 },
     dis: { cycleDone: 20, checklist: 10, checklistMin: 0.8, deloadWeek: 15 },
-    phy: { weighIn: 25, toward: 20, checkpoint: 100 },
+    /** waist: per ISO week with at least one waist entry. */
+    phy: { weighIn: 25, toward: 20, checkpoint: 100, waist: 10 },
     ord: { task: 10 },
   },
   levels: { k: { str: 25, end: 25, rec: 25, dis: 25, phy: 25, ord: 25 }, max: 100, etaDays: 14 },

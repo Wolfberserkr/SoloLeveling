@@ -4,7 +4,7 @@ import { buildChecklist } from './checklist.ts';
 import { HUGINN } from './config.ts';
 import { currentDay, dayOf } from './days.ts';
 import { forecast, type ForecastArgs } from './forecast.ts';
-import { baseline, readiness, trainingLoad } from './readiness.ts';
+import { baseline, loadPoints, readiness } from './readiness.ts';
 import { STATS, type ComputeResult, type DayMetrics, type DayRow, type HealthDay, type HuginnInput, type StatKey, type StatState, type XpRow } from './types.ts';
 import { decayFor, grantsFor, idleDays, levelFor, nextLevelEta, prepare, round2, sortedDocs } from './xp.ts';
 
@@ -13,7 +13,7 @@ function firstDate(input: HuginnInput, today: string): string {
   const v = input.viking;
   const dates = [
     ...input.health.map((h) => h.date),
-    ...[v.workouts, v.rides, v.cycle, v.weights].flatMap((c) => Object.values(c).map((d) => d.date)),
+    ...[v.workouts, v.rides, v.cycle, v.weights, v.waist].flatMap((c) => Object.values(c).map((d) => d.date)),
     ...input.tasks.filter((t) => t.doneAt).map((t) => dayOf(new Date(t.doneAt as string), input.plans, input.tz)),
   ].filter((d) => typeof d === 'string' && d <= today);
   const floor = addDays(today, -HUGINN.replay.maxDays);
@@ -43,7 +43,8 @@ function metrics(h: HealthDay | undefined): DayMetrics | null {
 
 function dayRow(input: HuginnInput, date: string, health: Map<string, HealthDay>, scores: Map<string, number>): DayRow {
   const h = health.get(date);
-  const r = readiness(h, baseline(input.health, date), input.sleepNeedH, trainingLoad(input.viking, date));
+  const load = loadPoints(input.viking, date);
+  const r = readiness(h, baseline(input.health, date), input.sleepNeedH, load.total, load.yesterday);
   if (r) scores.set(date, r.score);
   let f = null;
   if (r) {
