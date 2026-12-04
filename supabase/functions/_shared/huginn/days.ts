@@ -1,0 +1,21 @@
+import { localParts } from '../lifeLogic.ts';
+import type { DayPlanRow } from './types.ts';
+
+const WINDOW_MS = 36 * 3600000;
+
+/** Plan date whose wakeAt is the latest one <= `at` (within 36 h), else the local date in `tz`. */
+export function dayOf(at: Date, plans: DayPlanRow[], tz: string): string {
+  const t = at.getTime();
+  let best: { date: string; wake: number } | null = null;
+  for (const p of plans) {
+    if (!p.wakeAt) continue;
+    const wake = Date.parse(p.wakeAt);
+    if (Number.isNaN(wake) || wake > t || t - wake > WINDOW_MS) continue;
+    if (!best || wake > best.wake) best = { date: p.date, wake };
+  }
+  return best ? best.date : localParts(at, tz).date;
+}
+
+export function currentDay(now: Date, plans: DayPlanRow[], tz: string): string {
+  return dayOf(now, plans, tz);
+}
