@@ -1,7 +1,8 @@
 import { localParts } from '../lifeLogic.ts';
+import { HUGINN } from './config.ts';
 import type { DayPlanRow } from './types.ts';
 
-const WINDOW_MS = 36 * 3600000;
+const WINDOW_MS = HUGINN.days.windowHours * 3600000;
 
 /** Plan date whose wakeAt is the latest one <= `at` (within 36 h), else the local date in `tz`. */
 export function dayOf(at: Date, plans: DayPlanRow[], tz: string): string {
