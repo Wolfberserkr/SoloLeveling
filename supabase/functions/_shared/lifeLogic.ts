@@ -142,13 +142,22 @@ export function safeTz(tz: unknown, fallback = 'America/Aruba'): string {
 
 export type LocalParts = { date: string; hour: number; minute: number; weekday: number };
 
-export function localParts(at: Date, tz: string): LocalParts {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
+// Building an Intl.DateTimeFormat is costly; one per time zone is reused.
+const partsFmt = new Map<string, Intl.DateTimeFormat>();
+function partsFormatter(tz: string): Intl.DateTimeFormat {
+  let f = partsFmt.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', {
       timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    }).formatToParts(at).map((x) => [x.type, x.value]),
-  );
+    });
+    partsFmt.set(tz, f);
+  }
+  return f;
+}
+
+export function localParts(at: Date, tz: string): LocalParts {
+  const p = Object.fromEntries(partsFormatter(tz).formatToParts(at).map((x) => [x.type, x.value]));
   const date = `${p.year}-${p.month}-${p.day}`;
   return { date, hour: Number(p.hour), minute: Number(p.minute), weekday: new Date(`${date}T12:00:00Z`).getUTCDay() };
 }

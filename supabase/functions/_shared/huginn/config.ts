@@ -34,4 +34,23 @@ export const HUGINN = {
       shortSleep: 'short sleep planned', hrvUp: 'HRV trending up', hrvDown: 'HRV trending down',
     },
   },
+  xp: {
+    str: { session: 40, pr: 20 },
+    end: { z2PerMin: 1, easyZ2Factor: 0.5, ride: 15, bench: 40 },
+    rec: { sleep: 15, hrv: 10, calmSleep: 5, calmSleepStressBelow: 20 },
+    dis: { cycleDone: 20, checklist: 10, checklistMin: 0.8, deloadWeek: 15 },
+    phy: { weighIn: 25, toward: 20, checkpoint: 100 },
+    ord: { task: 10 },
+  },
+  levels: { k: { str: 25, end: 25, rec: 25, dis: 25, phy: 25, ord: 25 }, max: 100, etaDays: 14 },
+  decay: { idleDays: { str: 7, end: 7, rec: 7, dis: 7, phy: 14, ord: 7 }, rate: 0.01 },
+  replay: { maxDays: 400 },
+  alerts: {
+    at: '20:00',
+    lowForecast: 50,
+    nightLeadHours: 2,
+    names: { str: 'Strength', end: 'Endurance', rec: 'Recovery', dis: 'Discipline', phy: 'Physique', ord: 'Order' },
+    idle: { str: 'no gym sessions', end: 'no rides', rec: 'no restful nights', dis: 'no plan days done', phy: 'no weigh-ins', ord: 'no tasks done' },
+    icons: { level: '🛡', overall: '👑', fading: '🍂', forecast: '🌙' },
+  },
 } as const;
