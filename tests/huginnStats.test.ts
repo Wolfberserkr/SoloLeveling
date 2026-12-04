@@ -282,4 +282,13 @@ describe('eventText', () => {
     expect(eventText({ kind: 'overall_level_up', stat: null, date: '2026-12-04', payload: { level: 7 }, sendAfter: at })).toContain('<b>Overall level 7</b>');
     expect(eventText({ kind: 'low_forecast', stat: null, date: '2026-12-04', payload: { score: 40, why: 'a < b & c' }, sendAfter: at })).toContain('a &lt; b &amp; c');
   });
+
+  it('an unknown kind (e.g. a row from a newer version) gets a safe generic line', () => {
+    const ev = { kind: 'streak<x>', stat: null, date: '2026-12-04', payload: {}, sendAfter: '2026-12-04T14:00:00.000Z' } as unknown as Parameters<typeof eventText>[0];
+    const text = eventText(ev);
+    expect(typeof text).toBe('string');
+    expect(text).toContain('Huginn');
+    expect(text).not.toContain('undefined');
+    expect(text).not.toContain('<x>');
+  });
 });

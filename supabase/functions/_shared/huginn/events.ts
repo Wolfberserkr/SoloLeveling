@@ -59,5 +59,7 @@ export function eventText(ev: HuginnEvent): string {
       return `${A.icons.fading} <b>${name} is fading</b> · ${ev.stat ? A.idle[ev.stat] : ''} for ${Number(p.idleDays)} days`;
     case 'low_forecast':
       return `${A.icons.forecast} <b>Tomorrow ≈ ${Number(p.score)}</b> · ${esc(String(p.why ?? ''))}`;
+    default:
+      return `${A.icons.other} <b>${A.other}</b>`;
   }
 }

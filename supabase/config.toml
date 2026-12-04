@@ -20,3 +20,9 @@ verify_jwt = false
 # TELEGRAM_WEBHOOK_SECRET) + the minute tick from pg_cron (x-cron-secret).
 [functions.life-bot]
 verify_jwt = false
+
+# Huginn (readiness, checklist, stat levels for the Huginn Android app).
+# pg_cron every 30 min with x-cron-secret, or the owner's JWT (checked in the
+# function against the life_profile owner).
+[functions.huginn]
+verify_jwt = false

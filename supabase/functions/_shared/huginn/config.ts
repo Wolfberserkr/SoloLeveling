@@ -51,6 +51,12 @@ export const HUGINN = {
     nightLeadHours: 2,
     names: { str: 'Strength', end: 'Endurance', rec: 'Recovery', dis: 'Discipline', phy: 'Physique', ord: 'Order' },
     idle: { str: 'no gym sessions', end: 'no rides', rec: 'no restful nights', dis: 'no plan days done', phy: 'no weigh-ins', ord: 'no tasks done' },
-    icons: { level: '🛡', overall: '👑', fading: '🍂', forecast: '🌙' },
+    icons: { level: '🛡', overall: '👑', fading: '🍂', forecast: '🌙', other: '🪶' },
+    /** Line for an event kind this version doesn't know (e.g. a row written by a newer one). */
+    other: 'Huginn update',
   },
+  /** Weigh-ins uploaded from the phone (Health Connect). */
+  weights: { minKg: 20, maxKg: 400, maxBatch: 1000 },
+  /** Database paging and write batch sizes for the edge function. */
+  store: { page: 1000, chunk: 500 },
 } as const;

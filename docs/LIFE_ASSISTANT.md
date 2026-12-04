@@ -175,6 +175,71 @@ workouts alone. The data written so far stays.
 The old routine then schedules the library workouts again, and (with PR 2 reverted) the app logger works as before. The
 data written so far stays.
 
+## Huginn (the Android app's numbers)
+
+Huginn is a native Android app (repo `diamond-ready`) that shows a daily readiness score, a
+forecast for tomorrow, a daily checklist and six stat levels (Strength, Endurance, Recovery,
+Discipline, Physique, Order). The app only displays and ticks; all the math runs here, in the
+`huginn` edge function, from data Jarvis already has: `life_health` (Garmin), `life_day_plan`,
+confirmed `life_shifts`, `life_tasks`, `life_profile` and `viking_docs`. Rules:
+`supabase/functions/_shared/huginn/` (all tunable numbers in `config.ts`). Design:
+`docs/superpowers/specs/2026-12-04-huginn-design.md`.
+
+- **Days run wake to wake** (`life_day_plan.wake_at`), so after a night shift the day rolls over
+  when you wake, not at midnight.
+- **Every run replays all history** (up to 400 days) and writes `huginn_days`, `huginn_stats`
+  (`all` is the overall level), the `huginn_xp` ledger and new `huginn_events`. The first run is
+  silent; after that each new level-up, fading stat or low forecast (< 50) is queued once in
+  `life_outbox` (`kind = 'huginn'`) and Jarvis sends it on Telegram. Low-forecast alerts go out at
+  20:00, or 2 h before a night shift if that is earlier.
+- **What it writes into your data:** checklist ticks from the app go to `viking_docs`
+  `nutrition`/`recovery` (water, meals, supplements) and `life_tasks.done_at`; Health Connect
+  weigh-ins go to `viking_docs` `weights`, only on dates with no weight yet (a weight you typed
+  always wins). Nothing is ever deleted.
+- **Calls** (`POST /functions/v1/huginn`): `{"action":"compute"}` with `x-cron-secret` or your
+  session; `{"action":"tick","itemId":"fuel:water","done":true}` and
+  `{"action":"weights","weighIns":[{"date":"2026-12-04","kg":98.2}]}` with your session only.
+  Anyone else gets 403.
+
+**Go live**, after the PR is merged (the Deploy workflow applies migration 0039 and deploys
+`huginn`): schedule the run every 30 minutes. Paste this into the SQL editor and run it. It reuses
+the `life_cron_secret` Vault entry from `03_life_cron.sql`; if that entry doesn't exist yet,
+replace `<CRON_SECRET>` with the function's `CRON_SECRET` first (never commit the real value).
+
+```sql
+select vault.create_secret('<CRON_SECRET>', 'life_cron_secret')
+where not exists (select 1 from vault.secrets where name = 'life_cron_secret');
+
+select cron.unschedule(jobid) from cron.job where jobname = 'huginn-compute';
+select cron.schedule('huginn-compute', '*/30 * * * *', $job$
+  select net.http_post(
+    url     := 'https://npqpzzarohlvexqpqurg.supabase.co/functions/v1/huginn',
+    headers := jsonb_build_object(
+                 'Content-Type', 'application/json',
+                 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'life_cron_secret')),
+    body    := '{"action":"compute"}'::jsonb,
+    timeout_milliseconds := 60000);
+$job$);
+```
+
+Check it: `select status, return_message from cron.job_run_details join cron.job using (jobid)
+where jobname = 'huginn-compute' order by start_time desc limit 1;` should say `succeeded`, and
+`select stat, level, xp from huginn_stats order by stat;` should show seven rows. The function
+logs `huginn: replay … ms over … days` on every run (Edge Functions → huginn → Logs).
+
+**Rollback:** stop the job, and drop any Huginn messages not yet sent (they are marked sent, not
+deleted):
+
+```sql
+select cron.unschedule(jobid) from cron.job where jobname = 'huginn-compute';
+update public.life_outbox set sent_at = now(), error = 'huginn rolled back'
+where kind = 'huginn' and sent_at is null;
+```
+
+The `huginn_*` tables can stay; nothing else reads them. To also remove the function, revert the
+PR (the next deploy no longer ships it) and delete `huginn` under Edge Functions in the dashboard.
+Ticks and weigh-ins already written stay in your Viking data and tasks, as if typed in the app.
+
 ## Tasks vs events
 
 - **Event:** a fixed time slot, such as a doctor's appointment, dinner, a class or a work shift.
