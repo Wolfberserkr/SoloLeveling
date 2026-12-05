@@ -207,7 +207,7 @@ export type LifePrefs = {
   stepTarget: number;
 };
 export const DEFAULT_PREFS: LifePrefs = {
-  sleepHours: 8, prepMinutes: 90, offDayWake: '07:30', offDayBriefing: '08:30', windDownMinutes: 45, stepTarget: 10000,
+  sleepHours: 8, prepMinutes: 90, offDayWake: '07:30', offDayBriefing: '08:30', windDownMinutes: 45, stepTarget: 8000,
 };
 export function readPrefs(raw: unknown): LifePrefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;

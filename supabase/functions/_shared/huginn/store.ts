@@ -58,7 +58,7 @@ const byKey = <T>(key: (x: T) => string) => (a: T, b: T) => (key(a) < key(b) ? -
 function healthDay(r: Row): HealthDay {
   const d = (r.data && typeof r.data === 'object' ? r.data : {}) as Row;
   const h: HealthDay = { date: String(r.local_date) };
-  for (const k of ['hrv', 'rhr', 'sleepH', 'sleepScore', 'bodyBattery', 'sleepStress'] as const) {
+  for (const k of ['hrv', 'rhr', 'sleepH', 'sleepScore', 'bodyBattery', 'sleepStress', 'steps'] as const) {
     const v = finite(d[k]);
     if (v !== undefined) h[k] = v;
   }
@@ -94,7 +94,8 @@ export function inputFromRows(rows: SourceRows, now: Date): HuginnInput {
     else if (coll === 'plan') { if (id === 'current') planCurrent = r.data as PlanCurrent; }
     else if ((COLLS as string[]).includes(coll)) (viking[coll as Coll] as Record<string, unknown>)[id] = r.data;
   }
-  return { tz, now, sleepNeedH: readPrefs(rows.profile.prefs).sleepHours, health, plans, shifts, tasks, viking, planCurrent };
+  const prefs = readPrefs(rows.profile.prefs);
+  return { tz, now, sleepNeedH: prefs.sleepHours, stepTarget: prefs.stepTarget, health, plans, shifts, tasks, viking, planCurrent };
 }
 
 export type XpDbRow = { user_id: string; local_date: string; stat: string; amount: number; source: string; ref: string };

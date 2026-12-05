@@ -8,7 +8,7 @@ const D = '2026-12-04';
 const plan = (date: string, wakeAt: string): DayPlanRow => ({ date, wakeAt, bedAt: null, napFrom: null, napTo: null, shiftKind: null });
 const task = (o: Partial<TaskRow>): TaskRow => ({ id: 't', title: 'T', list: 'l', dueOn: null, doneAt: null, skippedAt: null, recur: null, ...o });
 const mk = (o: Partial<HuginnInput> = {}): HuginnInput => ({
-  tz: 'America/Aruba', now: new Date('2026-12-04T18:00:00Z'), sleepNeedH: 8, health: [], plans: [], shifts: [], tasks: [],
+  tz: 'America/Aruba', now: new Date('2026-12-04T18:00:00Z'), sleepNeedH: 8, stepTarget: 8000, health: [], plans: [], shifts: [], tasks: [],
   viking: emptyData(), planCurrent: null, ...o,
 });
 const find = (i: HuginnInput, id: string, date = D) => buildChecklist(i, date).find((x) => x.id === id);
@@ -100,5 +100,39 @@ describe('huginn checklist', () => {
     expect(SUPPS.every(([k]) => patch.supps[k] === true)).toBe(true);
     const off = (tickWrites('fuel:supps', false, D, now, mk({ viking }))[0] as unknown as { patch: { supps: Record<string, boolean> } }).patch;
     expect(off.supps).toEqual({ ashwa: true, ...Object.fromEntries(SUPPS.map(([k]) => [k, false])) });
+  });
+
+  describe('steps', () => {
+    const S = '2026-12-05';
+    const withSteps = (steps?: number, date = S) => mk({ health: [steps === undefined ? { date } : { date, steps }] });
+    it('stepsItem', () => {
+      expect(find(withSteps(1664), `steps:${S}`, S)).toEqual({
+        id: `steps:${S}`, group: 'training', label: 'Steps 1,664 / 8,000', done: false, auto: true, tappable: false,
+      });
+    });
+    it('labelUsesOwnerTarget', () => {
+      const i = mk({ stepTarget: 10000, health: [{ date: S, steps: 8500 }] });
+      expect(find(i, `steps:${S}`, S)).toMatchObject({ label: 'Steps 8,500 / 10,000', done: false });
+    });
+    it('exactlyTargetIsDone', () => expect(find(withSteps(8000), `steps:${S}`, S)!.done).toBe(true));
+    it('labelRoundsAndGroups', () => expect(find(withSteps(12345.6), `steps:${S}`, S)!.label).toBe('Steps 12,346 / 8,000'));
+    it('noItemBeforeSince', () => {
+      const ids = buildChecklist(withSteps(9000, '2026-12-04'), '2026-12-04').map((i) => i.id);
+      expect(ids.some((id) => id.startsWith('steps:'))).toBe(false);
+    });
+    it('noItemWithoutSteps', () => {
+      expect(find(mk(), `steps:${S}`, S)).toBeUndefined();
+      expect(find(withSteps(undefined), `steps:${S}`, S)).toBeUndefined();
+    });
+    it('orderAfterTraining', () => {
+      const viking = emptyData();
+      viking.rides.r = { date: S, type: 'easy', minutes: 45 };
+      const ids = buildChecklist(mk({ viking, health: [{ date: S, steps: 500 }] }), S).map((i) => i.id);
+      expect(ids.slice(0, 3)).toEqual([`train:${S}`, `steps:${S}`, 'fuel:' + ids[2].slice(5)]);
+      expect(ids[2].startsWith('fuel:')).toBe(true);
+    });
+    it('stepsNotTappable', () => {
+      expect(() => tickWrites(`steps:${S}`, true, S, new Date('2026-12-05T18:00:00Z'), withSteps(100))).toThrow(/not tappable/);
+    });
   });
 });

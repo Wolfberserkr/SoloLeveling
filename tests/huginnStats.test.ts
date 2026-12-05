@@ -11,7 +11,7 @@ const TZ = 'America/Aruba'; // UTC-4, no DST
 /** Local noon on `date` in Aruba. */
 const noon = (date: string) => new Date(`${date}T16:00:00Z`);
 const mk = (o: Partial<HuginnInput> = {}): HuginnInput => ({
-  tz: TZ, now: noon('2026-12-04'), sleepNeedH: 8, health: [], plans: [], shifts: [], tasks: [],
+  tz: TZ, now: noon('2026-12-04'), sleepNeedH: 8, stepTarget: 8000, health: [], plans: [], shifts: [], tasks: [],
   viking: emptyData(), planCurrent: null, ...o,
 });
 const gym = (v: VikingData, date: string, session: SessionKey = 'UA', entries: Array<{ ex: string; sets: Array<{ kg: number; reps: number }> }> = []) => {
