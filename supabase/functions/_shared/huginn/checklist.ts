@@ -53,6 +53,20 @@ function trainItem(input: HuginnInput, date: string): ChecklistItem[] {
   return [];
 }
 
+const grouped = (n: number) => Math.round(n).toLocaleString('en-US');
+
+/** "Steps 1,664 / 8,000" from the day's Garmin steps; none before `since` or without a step count. */
+function stepsItem(input: HuginnInput, date: string): ChecklistItem[] {
+  const S = C.steps;
+  if (date < S.since) return [];
+  const steps = input.health.find((h) => h.date === date)?.steps;
+  if (typeof steps !== 'number') return [];
+  return [{
+    id: `steps:${date}`, group: 'training', label: `${C.labels.steps} ${grouped(steps)} / ${grouped(S.target)}`,
+    done: steps >= S.target, auto: true, tappable: false,
+  }];
+}
+
 function fuelItems(input: HuginnInput, date: string): ChecklistItem[] {
   const nut = input.viking.nutrition[date];
   const items = nut?.items ?? {};
@@ -83,7 +97,7 @@ function weighItem(input: HuginnInput, date: string): ChecklistItem[] {
 }
 
 export function buildChecklist(input: HuginnInput, date: string): ChecklistItem[] {
-  return [...trainItem(input, date), ...fuelItems(input, date), ...weighItem(input, date), ...taskItems(input, date)];
+  return [...trainItem(input, date), ...stepsItem(input, date), ...fuelItems(input, date), ...weighItem(input, date), ...taskItems(input, date)];
 }
 
 export function tickWrites(itemId: string, done: boolean, date: string, now: Date, input: HuginnInput): TickWrite[] {

@@ -58,7 +58,7 @@ const byKey = <T>(key: (x: T) => string) => (a: T, b: T) => (key(a) < key(b) ? -
 function healthDay(r: Row): HealthDay {
   const d = (r.data && typeof r.data === 'object' ? r.data : {}) as Row;
   const h: HealthDay = { date: String(r.local_date) };
-  for (const k of ['hrv', 'rhr', 'sleepH', 'sleepScore', 'bodyBattery', 'sleepStress'] as const) {
+  for (const k of ['hrv', 'rhr', 'sleepH', 'sleepScore', 'bodyBattery', 'sleepStress', 'steps'] as const) {
     const v = finite(d[k]);
     if (v !== undefined) h[k] = v;
   }

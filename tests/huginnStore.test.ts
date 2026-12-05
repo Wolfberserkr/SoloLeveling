@@ -20,11 +20,11 @@ describe('inputFromRows', () => {
   it('maps life_health data to HealthDay, keeping only finite numbers and hrvStatus', () => {
     const input = inputFromRows(src({
       health: [{ local_date: '2026-12-04', data: { hrv: 24, rhr: 67, sleepH: 5.73, sleepScore: 68, bodyBattery: 31, sleepStress: 25, hrvStatus: 'LOW', steps: 9000, readiness: 'x' } },
-        { local_date: '2026-12-03', data: { hrv: 'n/a', sleepH: null } }],
+        { local_date: '2026-12-03', data: { hrv: 'n/a', sleepH: null, steps: '9000' } }],
     }), NOW);
     expect(input.health).toEqual([
       { date: '2026-12-03' },
-      { date: '2026-12-04', hrv: 24, rhr: 67, sleepH: 5.73, sleepScore: 68, bodyBattery: 31, sleepStress: 25, hrvStatus: 'LOW' },
+      { date: '2026-12-04', hrv: 24, rhr: 67, sleepH: 5.73, sleepScore: 68, bodyBattery: 31, sleepStress: 25, steps: 9000, hrvStatus: 'LOW' },
     ]);
   });
 

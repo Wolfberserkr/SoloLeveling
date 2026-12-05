@@ -1,6 +1,11 @@
 // All tunable numbers for Huginn live here; later tasks fill this in.
 export const HUGINN = {
-  checklist: { waterL: 3.5, labels: { water: 'Water', protein: 'Protein', supps: 'Supplements', weigh: 'Weigh in' } },
+  checklist: {
+    waterL: 3.5,
+    labels: { water: 'Water', protein: 'Protein', supps: 'Supplements', weigh: 'Weigh in', steps: 'Steps' },
+    /** Auto-ticked from Garmin steps; only on days from `since`, so replayed history keeps its checklists and XP. */
+    steps: { target: 8000, since: '2026-12-05' },
+  },
   days: { windowHours: 36 },
   readiness: {
     weights: { hrv: 0.25, rhr: 0.15, sleepH: 0.20, sleepScore: 0.15, bodyBattery: 0.15, sleepStress: 0.10 },

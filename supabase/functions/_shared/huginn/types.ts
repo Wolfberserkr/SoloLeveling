@@ -4,7 +4,7 @@ import type { PlanCurrent } from '../viking/planner.ts';
 export type StatKey = 'str' | 'end' | 'rec' | 'dis' | 'phy' | 'ord';
 export const STATS: StatKey[] = ['str', 'end', 'rec', 'dis', 'phy', 'ord'];
 export type Band = 'ready' | 'moderate' | 'low';
-export type HealthDay = { date: string; hrv?: number; hrvStatus?: string; rhr?: number; sleepH?: number; sleepScore?: number; bodyBattery?: number; sleepStress?: number };
+export type HealthDay = { date: string; hrv?: number; hrvStatus?: string; rhr?: number; sleepH?: number; sleepScore?: number; bodyBattery?: number; sleepStress?: number; steps?: number };
 export type DayPlanRow = { date: string; wakeAt: string | null; bedAt: string | null; napFrom: string | null; napTo: string | null; shiftKind: string | null };
 export type ShiftRow = { startsAt: string; endsAt: string; kind: string };
 export type TaskRow = { id: string; title: string; list: string; dueOn: string | null; doneAt: string | null; skippedAt: string | null; recur: string | null };
