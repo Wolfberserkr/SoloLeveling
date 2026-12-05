@@ -55,15 +55,14 @@ function trainItem(input: HuginnInput, date: string): ChecklistItem[] {
 
 const grouped = (n: number) => Math.round(n).toLocaleString('en-US');
 
-/** "Steps 1,664 / 8,000" from the day's Garmin steps; none before `since` or without a step count. */
+/** "Steps 1,664 / 8,000" from the day's Garmin steps and the owner's target; none before `since` or without a count. */
 function stepsItem(input: HuginnInput, date: string): ChecklistItem[] {
-  const S = C.steps;
-  if (date < S.since) return [];
+  if (date < C.steps.since) return [];
   const steps = input.health.find((h) => h.date === date)?.steps;
   if (typeof steps !== 'number') return [];
   return [{
-    id: `steps:${date}`, group: 'training', label: `${C.labels.steps} ${grouped(steps)} / ${grouped(S.target)}`,
-    done: steps >= S.target, auto: true, tappable: false,
+    id: `steps:${date}`, group: 'training', label: `${C.labels.steps} ${grouped(steps)} / ${grouped(input.stepTarget)}`,
+    done: steps >= input.stepTarget, auto: true, tappable: false,
   }];
 }
 

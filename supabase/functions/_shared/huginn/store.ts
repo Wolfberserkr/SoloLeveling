@@ -94,7 +94,8 @@ export function inputFromRows(rows: SourceRows, now: Date): HuginnInput {
     else if (coll === 'plan') { if (id === 'current') planCurrent = r.data as PlanCurrent; }
     else if ((COLLS as string[]).includes(coll)) (viking[coll as Coll] as Record<string, unknown>)[id] = r.data;
   }
-  return { tz, now, sleepNeedH: readPrefs(rows.profile.prefs).sleepHours, health, plans, shifts, tasks, viking, planCurrent };
+  const prefs = readPrefs(rows.profile.prefs);
+  return { tz, now, sleepNeedH: prefs.sleepHours, stepTarget: prefs.stepTarget, health, plans, shifts, tasks, viking, planCurrent };
 }
 
 export type XpDbRow = { user_id: string; local_date: string; stat: string; amount: number; source: string; ref: string };

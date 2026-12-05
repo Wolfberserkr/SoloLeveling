@@ -17,6 +17,11 @@ describe('inputFromRows', () => {
     expect(inputFromRows(src({ profile: { timezone: 'Europe/Amsterdam', prefs: null } }), NOW)).toMatchObject({ tz: 'Europe/Amsterdam', sleepNeedH: 8 });
   });
 
+  it('step target comes from the owner\'s stepTarget setting, 8000 by default', () => {
+    expect(inputFromRows(src({ profile: { timezone: 'America/Aruba', prefs: { stepTarget: 10000 } } }), NOW).stepTarget).toBe(10000);
+    expect(inputFromRows(src({ profile: { timezone: 'America/Aruba', prefs: null } }), NOW).stepTarget).toBe(8000);
+  });
+
   it('maps life_health data to HealthDay, keeping only finite numbers and hrvStatus', () => {
     const input = inputFromRows(src({
       health: [{ local_date: '2026-12-04', data: { hrv: 24, rhr: 67, sleepH: 5.73, sleepScore: 68, bodyBattery: 31, sleepStress: 25, hrvStatus: 'LOW', steps: 9000, readiness: 'x' } },

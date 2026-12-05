@@ -8,7 +8,7 @@ const D = '2026-12-04';
 const plan = (date: string, wakeAt: string): DayPlanRow => ({ date, wakeAt, bedAt: null, napFrom: null, napTo: null, shiftKind: null });
 const task = (o: Partial<TaskRow>): TaskRow => ({ id: 't', title: 'T', list: 'l', dueOn: null, doneAt: null, skippedAt: null, recur: null, ...o });
 const mk = (o: Partial<HuginnInput> = {}): HuginnInput => ({
-  tz: 'America/Aruba', now: new Date('2026-12-04T18:00:00Z'), sleepNeedH: 8, health: [], plans: [], shifts: [], tasks: [],
+  tz: 'America/Aruba', now: new Date('2026-12-04T18:00:00Z'), sleepNeedH: 8, stepTarget: 8000, health: [], plans: [], shifts: [], tasks: [],
   viking: emptyData(), planCurrent: null, ...o,
 });
 const find = (i: HuginnInput, id: string, date = D) => buildChecklist(i, date).find((x) => x.id === id);
@@ -109,6 +109,10 @@ describe('huginn checklist', () => {
       expect(find(withSteps(1664), `steps:${S}`, S)).toEqual({
         id: `steps:${S}`, group: 'training', label: 'Steps 1,664 / 8,000', done: false, auto: true, tappable: false,
       });
+    });
+    it('labelUsesOwnerTarget', () => {
+      const i = mk({ stepTarget: 10000, health: [{ date: S, steps: 8500 }] });
+      expect(find(i, `steps:${S}`, S)).toMatchObject({ label: 'Steps 8,500 / 10,000', done: false });
     });
     it('exactlyTargetIsDone', () => expect(find(withSteps(8000), `steps:${S}`, S)!.done).toBe(true));
     it('labelRoundsAndGroups', () => expect(find(withSteps(12345.6), `steps:${S}`, S)!.label).toBe('Steps 12,346 / 8,000'));
