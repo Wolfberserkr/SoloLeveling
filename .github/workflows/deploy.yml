@@ -2,7 +2,7 @@ name: Deploy (Supabase)
 
 # Auto-deploys the backend when changes land on the default branch:
 #   • applies any new database migrations  (needs SUPABASE_DB_PASSWORD)
-#   • deploys the ascend, ascend-notify + life-bot edge functions (needs SUPABASE_ACCESS_TOKEN)
+#   • deploys the ascend, ascend-notify, life-bot + huginn edge functions (needs SUPABASE_ACCESS_TOKEN)
 #
 # Both steps are GATED on their secret: if a secret is absent the step is
 # skipped and the job still succeeds, so the workflow is inert until you add
@@ -70,3 +70,4 @@ jobs:
           supabase functions deploy ascend --remote="$SUPABASE_PROJECT_REF" --yes
           supabase functions deploy ascend-notify --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
           supabase functions deploy life-bot --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
+          supabase functions deploy huginn --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
