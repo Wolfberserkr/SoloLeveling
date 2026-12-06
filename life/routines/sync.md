@@ -107,7 +107,7 @@ Mirror into Project Viking's `viking_docs (user_id, coll, doc_id, data)`, mergin
 ## 8. Briefings due before the next run
 `select * from life_day_plan where user_id = :uid and briefing_composed = false and briefing_at between now() - interval '5 minutes' and now() + interval '200 minutes';`
 For each such day, build the briefing and insert it with `kind='briefing'`, `send_after = briefing_at`. Then set `briefing_composed = true`. Readiness data for a briefing that's hours away may not exist yet: use the latest Garmin data you have and say "as of HH:MM". Contents, in order, only lines with something to say:
-1. Shift and the day's sleep plan (wake, nap, lights-out tonight).
+1. Shift and the day's sleep plan (wake, nap, lights-out tonight). Then the line `Last caffeine HH:MM` (local time of the next day's `caffeine_by`, the cut-off before tonight's sleep; plain text, no emoji). Leave it out when that row has no `caffeine_by`.
 2. Readiness: last night's sleep (with REM minutes and %), sleep stress, HRV status, body battery, and one line of verdict. Sleep stress of 30 or more makes the verdict at best "go moderate"; say so.
 3. Training. If `prefs.vikingGarmin` isn't true, skip this line and leave Garmin training workouts alone. Otherwise life-bot has already planned the day; you only report it. Don't work out the cycle, the swaps or the weights yourself.
    - **Is the plan up to date with today's health?** Run
