@@ -4,8 +4,8 @@
 // from their history. Pure functions over the replay's input and result.
 // Plain text only: no emoji in anything this file writes.
 // ═════════════════════════════════════════════════════════════════════════
-import { addDays } from '../lifeLogic.ts';
-import type { HealthDay } from './types.ts';
+import { addDays, localParts } from '../lifeLogic.ts';
+import type { DayRow, HealthDay, HuginnInput } from './types.ts';
 import type { RideDoc } from '../viking/logic.ts';
 
 const EPS = 1e-9;
@@ -95,4 +95,97 @@ export function heatAcclimation(rides: RideDoc[], today: string): Heat {
     level, status, hotRides: hot, text: `Heat acclimation ${level}% (${status}), ${rides2w} in 2 weeks`,
     advice: status === 'low' ? 'Keep hot rides shorter and easier, and drink more.' : null,
   };
+}
+
+// ── Personal patterns ────────────────────────────────────────────────────────
+
+const WINDOW = 90, MIN_N = 5;
+const GAP = { sleepH: 0.5, hrv: 3, readiness: 5 };
+
+export type Pattern = { id: 'sleepByShift' | 'hrvAfterNight' | 'hrvAfterHardRide' | 'readinessBySleep'; text: string; detail: string };
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const detail = (a: number, b: number) => `From ${a} and ${b} days in the last ${WINDOW}.`;
+const lowerHigher = (d: number) => (d < 0 ? 'lower' : 'higher');
+
+/** Up to four sentences from the last 90 days of the owner's own data, each only when both groups have 5+ days
+ *  and the gap is big enough to matter. */
+export function patterns(input: HuginnInput, days: DayRow[], today: string): Pattern[] {
+  const from = addDays(today, -(WINDOW - 1));
+  const inWindow = (d: string) => d >= from && d <= today;
+  const health = new Map(input.health.filter((h) => inWindow(h.date)).map((h) => [h.date, h]));
+  const localDate = (iso: string) => localParts(new Date(iso), input.tz).date;
+  const shiftStarting = new Map(input.shifts.map((s) => [localDate(s.startsAt), s.kind]));
+  const nightEnding = new Set(input.shifts.filter((s) => s.kind === 'night').map((s) => localDate(s.endsAt)));
+  const rides = Object.values(input.viking.rides ?? {});
+  const rideOn = (d: string) => rides.filter((r) => r.date === d);
+  const out: Pattern[] = [];
+
+  // 1. Sleep before each kind of shift against days off.
+  const sleep = [...health.values()].filter((h) => h.sleepH !== undefined);
+  const off = sleep.filter((h) => !shiftStarting.has(h.date)).map((h) => h.sleepH as number);
+  if (off.length >= MIN_N) {
+    let best: { kind: string; k: number[]; diff: number } | null = null;
+    for (const kind of ['morning', 'mid', 'night']) {
+      const k = sleep.filter((h) => shiftStarting.get(h.date) === kind).map((h) => h.sleepH as number);
+      if (k.length < MIN_N) continue;
+      const diff = mean(k) - mean(off);
+      if (Math.abs(diff) >= GAP.sleepH && (!best || Math.abs(diff) > Math.abs(best.diff))) best = { kind, k, diff };
+    }
+    if (best) {
+      const k = round1(mean(best.k)), o = round1(mean(off)), d = round1(k - o);
+      out.push({
+        id: 'sleepByShift', detail: detail(best.k.length, off.length),
+        text: `You sleep ${Math.abs(d).toFixed(1)} h ${d < 0 ? 'less' : 'more'} before ${best.kind} shifts (${k.toFixed(1)} h vs ${o.toFixed(1)} h on days off).`,
+      });
+    }
+  }
+
+  // 2. HRV on the day a night shift ends, against all other days.
+  const hrvDays = [...health.values()].filter((h) => h.hrv !== undefined);
+  const afterNight = hrvDays.filter((h) => nightEnding.has(h.date)).map((h) => h.hrv as number);
+  const otherDays = hrvDays.filter((h) => !nightEnding.has(h.date)).map((h) => h.hrv as number);
+  if (afterNight.length >= MIN_N && otherDays.length >= MIN_N) {
+    const a = Math.round(mean(afterNight)), b = Math.round(mean(otherDays));
+    if (Math.abs(mean(afterNight) - mean(otherDays)) >= GAP.hrv) {
+      out.push({
+        id: 'hrvAfterNight', detail: detail(afterNight.length, otherDays.length),
+        text: `Your HRV is ${Math.abs(a - b)} ms ${lowerHigher(a - b)} the day after a night shift (${a} vs ${b} on other days).`,
+      });
+    }
+  }
+
+  // 3. HRV the day after a hard ride, against the day after a tracked day without a ride.
+  const afterHard: number[] = [], afterRest: number[] = [];
+  for (const h of hrvDays) {
+    const prev = addDays(h.date, -1);
+    const prevRides = rideOn(prev);
+    if (prevRides.some((r) => r.type === 'hard')) afterHard.push(h.hrv as number);
+    else if (!prevRides.length && health.has(prev)) afterRest.push(h.hrv as number);
+  }
+  if (afterHard.length >= MIN_N && afterRest.length >= MIN_N && Math.abs(mean(afterHard) - mean(afterRest)) >= GAP.hrv) {
+    const a = Math.round(mean(afterHard)), b = Math.round(mean(afterRest));
+    out.push({
+      id: 'hrvAfterHardRide', detail: detail(afterHard.length, afterRest.length),
+      text: `Your HRV is ${Math.abs(a - b)} ms ${lowerHigher(a - b)} the day after a hard ride (${a} vs ${b} after a day without a ride).`,
+    });
+  }
+
+  // 4. Readiness after a long night against a short one.
+  const ready = new Map(days.filter((d) => inWindow(d.date) && d.readiness).map((d) => [d.date, d.readiness!.score]));
+  const longN: number[] = [], shortN: number[] = [];
+  for (const h of sleep) {
+    const r = ready.get(h.date);
+    if (r === undefined) continue;
+    if ((h.sleepH as number) >= 7.5) longN.push(r);
+    else if ((h.sleepH as number) < 7) shortN.push(r);
+  }
+  if (longN.length >= MIN_N && shortN.length >= MIN_N && Math.abs(mean(longN) - mean(shortN)) >= GAP.readiness) {
+    const a = Math.round(mean(longN)), b = Math.round(mean(shortN));
+    out.push({
+      id: 'readinessBySleep', detail: detail(longN.length, shortN.length),
+      text: `Readiness is ${Math.abs(a - b)} points ${lowerHigher(a - b)} after 7.5 h or more of sleep (${a} vs ${b} after under 7 h).`,
+    });
+  }
+  return out;
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../supabase/functions/_shared/lifeLogic.ts';
-import { heatAcclimation, illnessCheck, illnessText } from '../supabase/functions/_shared/huginn/insights.ts';
-import type { HealthDay } from '../supabase/functions/_shared/huginn/types.ts';
-import type { RideDoc } from '../supabase/functions/_shared/viking/logic.ts';
+import { heatAcclimation, illnessCheck, illnessText, patterns } from '../supabase/functions/_shared/huginn/insights.ts';
+import type { DayRow, HealthDay, HuginnInput, ShiftRow } from '../supabase/functions/_shared/huginn/types.ts';
+import { zonedTime } from '../supabase/functions/_shared/lifeLogic.ts';
+import { emptyData, type RideDoc } from '../supabase/functions/_shared/viking/logic.ts';
 
 const TODAY = '2026-12-07';
 const EMOJI = /[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/u;
@@ -120,5 +121,84 @@ describe('heat acclimation', () => {
     const h = heatAcclimation([ride(1, 60, 33)], TODAY);
     expect(h.text).toBe('Heat acclimation 10% (low), 1 hot ride in 2 weeks');
     expect(EMOJI.test(h.text + (h.advice ?? ''))).toBe(false);
+  });
+});
+
+// ── Patterns ────────────────────────────────────────────────────────────────
+const TZ = 'America/Aruba';
+const iso = (date: string, hm: string) => zonedTime(date, hm, TZ).toISOString();
+const SHIFT_HOURS = { morning: ['06:00', '14:00', 0], mid: ['14:00', '22:00', 0], night: ['21:00', '05:00', 1] } as const;
+const shiftOn = (date: string, kind: keyof typeof SHIFT_HOURS): ShiftRow => {
+  const [s, e, next] = SHIFT_HOURS[kind];
+  return { startsAt: iso(date, s), endsAt: iso(addDays(date, next), e), kind };
+};
+type DaySpec = { shift?: keyof typeof SHIFT_HOURS; sleepH?: number; hrv?: number; ride?: 'easy' | 'hard'; readiness?: number };
+
+/** Builds the input and day rows for days ending today, oldest first, from one spec per day. */
+function world(specs: DaySpec[]): { input: HuginnInput; days: DayRow[] } {
+  const viking = emptyData();
+  const health: HealthDay[] = [], shifts: ShiftRow[] = [], days: DayRow[] = [];
+  specs.forEach((d, i) => {
+    const date = addDays(TODAY, i - specs.length + 1);
+    const h: HealthDay = { date };
+    if (d.sleepH !== undefined) h.sleepH = d.sleepH;
+    if (d.hrv !== undefined) h.hrv = d.hrv;
+    health.push(h);
+    if (d.shift) shifts.push(shiftOn(date, d.shift));
+    if (d.ride) viking.rides[`${date}_r`] = { date, type: d.ride, minutes: 60 };
+    days.push({ date, readiness: d.readiness === undefined ? null : { score: d.readiness, band: 'ready', why: [], calibrating: false }, forecast: null, checklist: [], metrics: null });
+  });
+  const input = { tz: TZ, now: new Date(iso(TODAY, '12:00')), sleepNeedH: 8, stepTarget: 8000, health, plans: [], shifts, tasks: [], viking, planCurrent: null } as HuginnInput;
+  return { input, days };
+}
+const rep = <T>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
+const ids = (w: { input: HuginnInput; days: DayRow[] }) => patterns(w.input, w.days, TODAY).map((p) => p.id);
+
+describe('personal patterns', () => {
+  it('sleep by shift: the shift kind with the biggest gap against days off', () => {
+    const w = world([...rep(6, { shift: 'morning', sleepH: 6.1 }), ...rep(6, { shift: 'mid', sleepH: 7.3 }), ...rep(8, { sleepH: 7.5 })]);
+    expect(patterns(w.input, w.days, TODAY)).toEqual([{
+      id: 'sleepByShift', text: 'You sleep 1.4 h less before morning shifts (6.1 h vs 7.5 h on days off).', detail: 'From 6 and 8 days in the last 90.',
+    }]);
+  });
+
+  it('sleep by shift hides a small gap or a thin group', () => {
+    expect(ids(world([...rep(6, { shift: 'morning', sleepH: 7.2 }), ...rep(8, { sleepH: 7.5 })]))).toEqual([]);
+    expect(ids(world([...rep(4, { shift: 'morning', sleepH: 5 }), ...rep(8, { sleepH: 7.5 })]))).toEqual([]);
+  });
+
+  it('HRV after a night shift is read on the day the shift ends', () => {
+    // Night shifts every other day; HRV is low on the following (ending) day.
+    const specs: DaySpec[] = [];
+    for (let i = 0; i < 12; i++) specs.push(i % 2 === 0 ? { shift: 'night', hrv: 60 } : { hrv: 51 });
+    specs.push({ hrv: 60 });
+    const p = patterns(world(specs).input, world(specs).days, TODAY).find((x) => x.id === 'hrvAfterNight');
+    expect(p).toEqual({ id: 'hrvAfterNight', text: 'Your HRV is 9 ms lower the day after a night shift (51 vs 60 on other days).', detail: 'From 6 and 7 days in the last 90.' });
+  });
+
+  it('HRV after a hard ride against days after no ride', () => {
+    const specs: DaySpec[] = [];
+    for (let i = 0; i < 12; i++) specs.push(i % 2 === 0 ? { ride: 'hard', hrv: 58 } : { hrv: 52 });
+    specs.push({ hrv: 58 });
+    const p = patterns(world(specs).input, world(specs).days, TODAY).find((x) => x.id === 'hrvAfterHardRide');
+    expect(p).toEqual({ id: 'hrvAfterHardRide', text: 'Your HRV is 6 ms lower the day after a hard ride (52 vs 58 after a day without a ride).', detail: 'From 6 and 6 days in the last 90.' });
+  });
+
+  it('readiness by sleep: 7.5 h or more against under 7 h', () => {
+    const w = world([...rep(5, { sleepH: 8, readiness: 72 }), ...rep(5, { sleepH: 6.2, readiness: 60 }), ...rep(3, { sleepH: 7.2, readiness: 90 })]);
+    expect(patterns(w.input, w.days, TODAY)).toEqual([{
+      id: 'readinessBySleep', text: 'Readiness is 12 points higher after 7.5 h or more of sleep (72 vs 60 after under 7 h).', detail: 'From 5 and 5 days in the last 90.',
+    }]);
+    expect(ids(world([...rep(5, { sleepH: 8, readiness: 64 }), ...rep(5, { sleepH: 6.2, readiness: 60 })]))).toEqual([]);
+  });
+
+  it('ignores days older than 90', () => {
+    const old = [...rep(6, { shift: 'morning' as const, sleepH: 5 }), ...rep(8, { sleepH: 8 })];
+    expect(ids(world([...old, ...rep(90, {})]))).toEqual([]);
+  });
+
+  it('writes no emoji', () => {
+    const w = world([...rep(6, { shift: 'morning', sleepH: 6.1, readiness: 55 }), ...rep(8, { sleepH: 7.8, readiness: 75 })]);
+    for (const p of patterns(w.input, w.days, TODAY)) expect(EMOJI.test(p.text + p.detail)).toBe(false);
   });
 });
