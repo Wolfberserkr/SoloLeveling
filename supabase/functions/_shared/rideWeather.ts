@@ -34,7 +34,9 @@ export function parseForecast(json: unknown): Forecast {
   const j = json as { hourly?: Record<string, unknown>; daily?: Record<string, unknown> } | null;
   const h = j?.hourly, d = j?.daily;
   if (!h || !Array.isArray(h.time) || !d || !Array.isArray(d.sunrise) || !Array.isArray(d.sunset)) throw new Error('not an Open-Meteo forecast');
-  const col = (k: string) => (Array.isArray(h[k]) ? (h[k] as unknown[]) : []);
+  // A missing column would otherwise skip every hour and read as "no gap for a ride"; fail loudly instead.
+  for (const k of HOURLY) if (!Array.isArray(h[k])) throw new Error(`Open-Meteo forecast lacks ${k}`);
+  const col = (k: string) => h[k] as unknown[];
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const hours: WxHour[] = [];
   (h.time as unknown[]).forEach((t, i) => {
@@ -47,7 +49,18 @@ export function parseForecast(json: unknown): Forecast {
     const rise = num(s), set = num((d.sunset as unknown[])[i]);
     return rise === null || set === null ? [] : [{ sunrise: new Date(rise * 1000), sunset: new Date(set * 1000) }];
   });
+  if (!hours.length) throw new Error('Open-Meteo forecast has no complete hour');
+  if (!days.length) throw new Error('Open-Meteo forecast has no sunrise/sunset');
   return { hours, days };
+}
+
+/** True when the forecast has the sunrise and every daylight hour of local [date], so "no window" is a real answer. */
+export function coversDay(f: Forecast, date: string, tz: string): boolean {
+  const day = f.days.find((d) => onDate(d.sunrise, date, tz));
+  if (!day) return false;
+  const have = new Set(f.hours.map((h) => h.at.getTime()));
+  for (let t = hourOf(day.sunrise.getTime()); t < day.sunset.getTime(); t += HOUR) if (!have.has(t)) return false;
+  return true;
 }
 
 export type Busy = { from: Date; to: Date };
@@ -165,6 +178,14 @@ export function rideRow(
     rain_from: rain?.from.toISOString() ?? null, rain_to: rain?.to.toISOString() ?? null, rain_peak: r(rain?.peak),
     fetched_at: fetchedAt.toISOString(),
   };
+}
+
+/** Today's row on a refresh: once its window has started, the window (and how it felt) stays, so the card and the
+ *  briefing don't jump to a later window mid-ride; the warnings and fetched_at are refreshed. */
+export function mergeTodayRide(existing: RideRowDb | null, fresh: RideRowDb, now: Date): RideRowDb {
+  if (!existing?.ride_from || new Date(existing.ride_from).getTime() > now.getTime()) return fresh;
+  const { ride_from, ride_to, ride_minutes, ride_code, verdict, feels_max, wind_kmh, gust_kmh, wind_dir, uv_max, rain_pct } = existing;
+  return { ...fresh, ride_from, ride_to, ride_minutes, ride_code, verdict, feels_max, wind_kmh, gust_kmh, wind_dir, uv_max, rain_pct };
 }
 
 /** The briefing lines for one day's row: when to ride and how it feels, then the UV and rain warnings. */

@@ -118,13 +118,13 @@ For each such day, build the briefing and insert it with `kind='briefing'`, `sen
      - `kind = 'ride'`: the ride (`garmin.name` without `Viking ` and the date in brackets, e.g. `E1 · Endurance 60 min`; else `ride.code` and `ride.minutes`), and when `ride.from` is set, the swap and its reason (`H1 → E1 60 min: HRV unbalanced`).
      - `kind = 'rest'`: "Rest day", with the entry's `reason` if it has one.
      - Add the day's `life_day_plan.train_window` when there is one.
-   - **Ride weather** (whether or not Viking is on): `select * from life_ride_weather where user_id = :uid and local_date = '<date>';` (written hourly by life-bot from Open-Meteo). Plain text, no emoji, times local:
-     - With `ride_from`: `Ride HH:MM–HH:MM: <verdict>. Feels <feels_max>°, wind <wind_kmh> km/h from <wind_dir>` and, when `wind_kmh` is 20 or more, `, start into it.`, else `.`. Without it: `No daylight gap for a ride.`
-     - With `uv_from`: `UV 8+ HH:MM–HH:MM (peak <uv_peak>)`.
-     - With `rain_from`: `Rain likely HH:MM–HH:MM (<rain_peak>%)`.
-     - No row: leave these lines out.
      - If no entry has that date (the day's session is already logged, so the plan starts the day after, or the plan is stale), say "✅ <session> logged" when a `workouts` doc or `cycle` doc exists for that date; otherwise leave the line out.
      The watch is kept in step with the plan by step 9.
+3a. Ride weather. Include this item whether or not `prefs.vikingGarmin` is true. `select * from life_ride_weather where user_id = :uid and local_date = '<date>';` (written hourly by life-bot from Open-Meteo). Plain text, no emoji, times local:
+   - With `ride_from`: `Ride HH:MM–HH:MM: <verdict>. Feels <feels_max>°, wind <wind_kmh> km/h from <wind_dir>` and, when `wind_kmh` is 20 or more, `, start into it.`, else `.`. Without it: `No daylight gap for a ride.`
+   - With `uv_from`: `UV 8+ HH:MM–HH:MM (peak <uv_peak>)`.
+   - With `rain_from`: `Rain likely HH:MM–HH:MM (<rain_peak>%)`.
+   - No row: leave this item out.
 4. Meals: the Viking meal plan for the phase. Note when the shift timing moves a meal.
 5. Calendar events that day (from Google Calendar, not the cache). Then tasks from `life_tasks` (open, `done_at is null`): overdue ones first (say "overdue"), then those due today, with their list (Errands, Groceries, Household, Work, Personal) and 🔁 for recurring ones. Suggest one concrete slot for errands from the day's free time (outside the shift and its prep time, the nap and sleep plan, and 11:00–16:00 heat for outdoor errands), and list grocery items if a shop fits the day. Tasks with a `remind_at` today get "⏰ HH:MM".
 6. Money: bills due within 3 days, and any budget at 80% or more this month.

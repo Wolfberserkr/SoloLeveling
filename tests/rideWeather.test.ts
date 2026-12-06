@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zonedTime, type DayPlan, DEFAULT_PREFS } from '../supabase/functions/_shared/lifeLogic';
 import {
-  bestRide, busyTimes, compass, forecastUrl, parseForecast, rainSpan, rideFromPlan, rideLines, rideRefreshDue, rideRow, uvSpan, verdictOf,
+  bestRide, busyTimes, compass, forecastUrl, parseForecast, rainSpan, coversDay, mergeTodayRide, rideFromPlan, rideLines, rideRefreshDue, rideRow, uvSpan, verdictOf,
   type Busy, type Forecast, type RideRowDb,
 } from '../supabase/functions/_shared/rideWeather';
 
@@ -222,5 +222,36 @@ describe('ride weather: busy times and refresh', () => {
     expect(rideFromPlan(plan, '2026-12-09')).toBeNull();
     expect(rideFromPlan(null, '2026-12-08')).toBeNull();
     expect(rideFromPlan({ days: 'x' }, '2026-12-08')).toBeNull();
+  });
+});
+
+describe('ride weather: review fixes', () => {
+  it('throws when a requested column is missing or empty, or there are no days, instead of reporting no gap', () => {
+    const noRain = fixture() as { hourly: Record<string, unknown>; daily: Record<string, unknown> };
+    delete noRain.hourly.precipitation_probability;
+    expect(() => parseForecast(noRain)).toThrow(/precipitation_probability/);
+    expect(() => parseForecast(fixture((_i, _d, _h, h) => { h.uv_index = null; }))).toThrow();
+    const noDays = fixture() as { daily: Record<string, unknown[]> };
+    noDays.daily.sunrise = []; noDays.daily.sunset = [];
+    expect(() => parseForecast(noDays)).toThrow();
+  });
+
+  it('knows whether the forecast covers a local date', () => {
+    expect(coversDay(F, '2026-12-07', TZ)).toBe(true);
+    expect(coversDay(F, '2026-12-09', TZ)).toBe(true);
+    expect(coversDay(F, '2026-12-10', TZ)).toBe(false);
+  });
+
+  it("keeps today's window once it has started, refreshing only the warnings", () => {
+    const old = rideRow('2026-12-07', bestRide(F, '2026-12-07', TZ, [], 60, DAWN), 60, 'E1', uvSpan(F, '2026-12-07', TZ), null, at('2026-12-07', '06:07'));
+    const now = at('2026-12-07', '07:07');
+    const fresh = rideRow('2026-12-07', bestRide(F, '2026-12-07', TZ, [], 60, now), 60, 'E1', null, rainSpan(F, '2026-12-07', TZ, now), now);
+    const kept = mergeTodayRide(old, fresh, now);
+    expect([kept.ride_from, kept.ride_to, kept.verdict, kept.feels_max]).toEqual([old.ride_from, old.ride_to, old.verdict, old.feels_max]);
+    expect([kept.uv_from, kept.rain_from, kept.fetched_at]).toEqual([null, fresh.rain_from, fresh.fetched_at]);
+    // Not started yet, no old window, or no old row: the fresh row as is.
+    expect(mergeTodayRide(old, fresh, at('2026-12-07', '06:59'))).toEqual(fresh);
+    expect(mergeTodayRide({ ...old, ride_from: null, ride_to: null }, fresh, now)).toEqual(fresh);
+    expect(mergeTodayRide(null, fresh, now)).toEqual(fresh);
   });
 });

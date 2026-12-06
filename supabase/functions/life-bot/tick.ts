@@ -20,7 +20,7 @@ import type { Db } from './agent.ts';
 import { runVikingTick } from '../_shared/viking/engine.ts';
 import { supabaseStore, vikingOn, withVikingLease } from './viking.ts';
 import {
-  ARUBA, DEFAULT_RIDE_MINUTES, bestRide, busyTimes, forecastUrl, parseForecast, rainSpan, rideFromPlan, rideLines, rideRefreshDue, rideRow, uvSpan,
+  ARUBA, DEFAULT_RIDE_MINUTES, bestRide, busyTimes, coversDay, forecastUrl, mergeTodayRide, parseForecast, rainSpan, rideFromPlan, rideLines, rideRefreshDue, rideRow, uvSpan,
   type RideRowDb,
 } from '../_shared/rideWeather.ts';
 
@@ -244,8 +244,9 @@ async function refreshPlans(db: Db, userId: string, tz: string, prefs: LifePrefs
 async function refreshRideWeather(
   db: Db, userId: string, tz: string, prefs: LifePrefs, plans: DayPlan[], today: string, now: Date, minute: number, viking: boolean,
 ) {
-  const { count } = await db.from('life_ride_weather').select('local_date', { count: 'exact', head: true }).eq('user_id', userId).eq('local_date', today);
-  if (!rideRefreshDue(minute, !!count)) return;
+  const { data: existing, error: readError } = await db.from('life_ride_weather').select('*').eq('user_id', userId).eq('local_date', today).maybeSingle();
+  if (readError) throw new Error(`life_ride_weather read failed: ${readError.message}`);
+  if (!rideRefreshDue(minute, !!existing)) return;
   const res = await fetch(forecastUrl(ARUBA.lat, ARUBA.lon), { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
   const forecast = parseForecast(await res.json());
@@ -254,12 +255,18 @@ async function refreshRideWeather(
     const { data } = await db.from('viking_docs').select('data').eq('user_id', userId).eq('coll', 'plan').eq('doc_id', 'current').maybeSingle();
     vikingPlan = (data as Row | null)?.data ?? null;
   }
+  const days = [today, addDays(today, 1)];
+  // A forecast that doesn't cover a day would read as "no daylight gap"; keep the old rows and log instead.
+  const gap = days.find((d) => !coversDay(forecast, d, tz));
+  if (gap) throw new Error(`Open-Meteo forecast doesn't cover ${gap}`);
   const busy = busyTimes(plans, prefs);
-  const rows = [today, addDays(today, 1)].map((d) => {
+  const rows = days.map((d) => {
     const planned = rideFromPlan(vikingPlan, d);
     const minutes = planned?.minutes ?? DEFAULT_RIDE_MINUTES;
     const ride = bestRide(forecast, d, tz, busy, minutes, now);
-    return { user_id: userId, ...rideRow(d, ride, minutes, planned?.code ?? null, uvSpan(forecast, d, tz), rainSpan(forecast, d, tz, now), now), updated_at: now.toISOString() };
+    const fresh = rideRow(d, ride, minutes, planned?.code ?? null, uvSpan(forecast, d, tz), rainSpan(forecast, d, tz, now), now);
+    const row = d === today ? mergeTodayRide(existing as RideRowDb | null, fresh, now) : fresh;
+    return { user_id: userId, ...row, updated_at: now.toISOString() };
   });
   const { error } = await db.from('life_ride_weather').upsert(rows, { onConflict: 'user_id,local_date' });
   if (error) throw new Error(`life_ride_weather upsert failed: ${error.message}`);
