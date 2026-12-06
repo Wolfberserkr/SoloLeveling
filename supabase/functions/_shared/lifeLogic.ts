@@ -205,9 +205,11 @@ export type LifePrefs = {
   offDayBriefing: string;   // HH:MM
   windDownMinutes: number;
   stepTarget: number;
+  caffeineCutoffHours: number; // no caffeine within this many hours of bedtime
 };
 export const DEFAULT_PREFS: LifePrefs = {
   sleepHours: 8, prepMinutes: 90, offDayWake: '07:30', offDayBriefing: '08:30', windDownMinutes: 45, stepTarget: 8000,
+  caffeineCutoffHours: 6,
 };
 export function readPrefs(raw: unknown): LifePrefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -220,6 +222,7 @@ export function readPrefs(raw: unknown): LifePrefs {
     sleepHours: num('sleepHours', 5, 10), prepMinutes: num('prepMinutes', 20, 240),
     offDayWake: time('offDayWake'), offDayBriefing: time('offDayBriefing'),
     windDownMinutes: num('windDownMinutes', 0, 180), stepTarget: num('stepTarget', 1000, 40000),
+    caffeineCutoffHours: num('caffeineCutoffHours', 3, 12),
   };
 }
 
@@ -240,6 +243,7 @@ export type DayPlan = {
   bedAt: Date;          // bedtime that precedes wakeAt
   napFrom?: Date;
   napTo?: Date;
+  caffeineBy: Date;     // last caffeine before bedAt
   briefingAt: Date;
   trainWindow: string;  // human text, local time
   notes: string[];
@@ -251,6 +255,11 @@ export type DayPlan = {
  * (if any); `prevShift` is the most recent shift ending before it.
  */
 export function planDay(date: string, shift: Shift | undefined, prevShift: Shift | undefined, prefs: LifePrefs, tz: string): DayPlan {
+  const p = planSleep(date, shift, prevShift, prefs, tz);
+  return { ...p, caffeineBy: new Date(p.bedAt.getTime() - prefs.caffeineCutoffHours * HOUR) };
+}
+
+function planSleep(date: string, shift: Shift | undefined, prevShift: Shift | undefined, prefs: LifePrefs, tz: string): Omit<DayPlan, 'caffeineBy'> {
   const sleepMs = prefs.sleepHours * HOUR;
   const notes: string[] = [];
   // A shift that ended in the small hours of `date` (a night shift, or a
@@ -309,7 +318,11 @@ export function planDay(date: string, shift: Shift | undefined, prevShift: Shift
     const bedAt = new Date(prevShift!.endsAt.getTime() + 60 * MIN);
     const wakeAt = new Date(bedAt.getTime() + Math.max(sleepMs - HOUR, 6 * HOUR));
     notes.push('Back-to-back nights: protect the morning sleep (dark, cool, phone on silent).');
-    return { date, kind, shift, wakeAt, bedAt, briefingAt: new Date(wakeAt.getTime() + HOUR), trainWindow: 'Late afternoon after sleep, easy only', notes };
+    // A long stretch awake before the shift (8 h or more) gets a 90-minute nap ending 3 h before it.
+    const nap = start - wakeAt.getTime() >= 8 * HOUR
+      ? { napFrom: new Date(start - 4.5 * HOUR), napTo: new Date(start - 3 * HOUR) }
+      : {};
+    return { date, kind, shift, wakeAt, bedAt, ...nap, briefingAt: new Date(wakeAt.getTime() + HOUR), trainWindow: 'Late afternoon after sleep, easy only', notes };
   }
   const wakeAt = zonedTime(date, prefs.offDayWake, tz);
   const bedAt = new Date(wakeAt.getTime() - sleepMs);
@@ -326,6 +339,11 @@ export function planDay(date: string, shift: Shift | undefined, prevShift: Shift
 export function isDue(at: Date, now: Date, slackMin = 20): boolean {
   const d = now.getTime() - at.getTime();
   return d >= 0 && d < slackMin * MIN;
+}
+
+/** Plain-text briefing line for the coming sleep's caffeine cut-off, or null with no plan. */
+export function caffeineLine(next: DayPlan | undefined, tz: string): string | null {
+  return next ? `Last caffeine ${hhmm(next.caffeineBy, tz)}` : null;
 }
 
 export function windDownAt(plan: DayPlan, prefs: LifePrefs): Date {

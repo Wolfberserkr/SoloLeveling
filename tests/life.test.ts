@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceDue, billsToFlag, budgetStatus, categorise, DEFAULT_PREFS, formatMoney, isConfidentQuickLog, isDue,
-  addDays as addDaysT, localParts, parseQuickLog, planDay, readPrefs, shiftKind, stepsNudge, toAwgMinor, windDownAt, zonedTime, hhmm,
+  addDays as addDaysT, localParts, parseQuickLog, planDay, readPrefs, shiftKind, caffeineLine, stepsNudge, toAwgMinor, windDownAt, zonedTime, hhmm,
 } from '../supabase/functions/_shared/lifeLogic';
 
 const TZ = 'America/Aruba'; // UTC-4, no DST
@@ -146,7 +146,46 @@ describe('day plan', () => {
     const p = planDay('2026-11-12', shift('2026-11-12', '21:00', '05:00', '2026-11-13'), prev, P, TZ);
     expect(hhmm(p.bedAt, TZ)).toBe('06:00');
     expect(hhmm(p.wakeAt, TZ)).toBe('13:00');
+    // Exactly 8 h between waking and the shift: a 90-minute nap ending 3 h before it.
+    expect(hhmm(p.napFrom!, TZ)).toBe('16:30');
+    expect(hhmm(p.napTo!, TZ)).toBe('18:00');
+  });
+
+  it('back-to-back night after a double gets a 90-minute nap', () => {
+    const prev = shift('2026-12-06', '13:00', '03:30', '2026-12-07');
+    const p = planDay('2026-12-07', shift('2026-12-07', '21:00', '05:00', '2026-12-08'), prev, P, TZ);
+    expect(hhmm(p.bedAt, TZ)).toBe('04:30');
+    expect(hhmm(p.wakeAt, TZ)).toBe('11:30');
+    expect(hhmm(p.napFrom!, TZ)).toBe('16:30');
+    expect(hhmm(p.napTo!, TZ)).toBe('18:00');
+  });
+
+  it('no extra nap when the gap is under 8 h', () => {
+    const prev = shift('2026-11-11', '21:00', '05:00', '2026-11-12');
+    const p = planDay('2026-11-12', shift('2026-11-12', '21:00', '05:00', '2026-11-13'), prev, readPrefs({ sleepHours: 10 }), TZ);
+    expect(hhmm(p.wakeAt, TZ)).toBe('15:00');
     expect(p.napFrom).toBeUndefined();
+  });
+
+  it('caffeine cut-off is 6 h before bed by default', () => {
+    const morning = shift('2026-11-12', '05:00', '14:00');
+    expect(hhmm(planDay('2026-11-12', morning, undefined, P, TZ).caffeineBy, TZ)).toBe('13:30');
+    expect(hhmm(planDay('2026-11-12', morning, undefined, readPrefs({ caffeineCutoffHours: 8 }), TZ).caffeineBy, TZ)).toBe('11:30');
+    expect(hhmm(planDay('2026-11-12', morning, undefined, readPrefs({ caffeineCutoffHours: 20 }), TZ).caffeineBy, TZ)).toBe('13:30');
+  });
+
+  it('every kind of day has a caffeine cut-off', () => {
+    const prev = shift('2026-11-11', '21:00', '05:00', '2026-11-12');
+    expect(hhmm(planDay('2026-11-12', undefined, prev, P, TZ).caffeineBy, TZ)).toBe('00:00'); // anchor sleep 06:00
+    expect(hhmm(planDay('2026-11-14', undefined, undefined, P, TZ).caffeineBy, TZ)).toBe('17:30'); // bed 23:30
+  });
+
+  it('caffeineLine is plain text for the coming sleep', () => {
+    const prev = shift('2026-11-11', '21:00', '05:00', '2026-11-12');
+    const line = caffeineLine(planDay('2026-11-12', undefined, prev, P, TZ), TZ);
+    expect(line).toBe('Last caffeine 00:00');
+    expect(line).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(caffeineLine(undefined, TZ)).toBeNull();
   });
 
   it('off day after nights: anchor sleep, then easy training only', () => {
@@ -166,6 +205,7 @@ describe('day plan', () => {
 
   it('readPrefs ignores junk and keeps defaults', () => {
     expect(readPrefs({ sleepHours: 99, offDayWake: '7am', stepTarget: '12000' })).toEqual({ ...DEFAULT_PREFS, stepTarget: 12000 });
+    expect(DEFAULT_PREFS.caffeineCutoffHours).toBe(6);
   });
 });
 
