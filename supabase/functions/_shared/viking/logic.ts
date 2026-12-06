@@ -49,6 +49,8 @@ export type RideDoc = {
   /** Minutes in Z2 from the Garmin, when entered. */
   z2?: number;
   notes?: string; strava?: string;
+  /** Air temperature and feels-like at the ride's time (°C), from Garmin's activity weather. */
+  tempC?: number; feelsC?: number;
 };
 /** One tick of the 8-day bike/gym cycle: that cycle day was done or skipped. */
 export type CycleDoc = { date: string; day: number; status: 'done' | 'skip'; savedAt: number };

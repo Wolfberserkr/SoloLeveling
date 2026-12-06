@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../supabase/functions/_shared/lifeLogic.ts';
-import { illnessCheck, illnessText } from '../supabase/functions/_shared/huginn/insights.ts';
+import { heatAcclimation, illnessCheck, illnessText } from '../supabase/functions/_shared/huginn/insights.ts';
 import type { HealthDay } from '../supabase/functions/_shared/huginn/types.ts';
+import type { RideDoc } from '../supabase/functions/_shared/viking/logic.ts';
 
 const TODAY = '2026-12-07';
 const EMOJI = /[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/u;
@@ -70,5 +71,54 @@ describe('possible illness', () => {
 
   it('writes no emoji', () => {
     expect(EMOJI.test(illnessText(illnessCheck(history(30, { rhr: 59, hrv: 47, resp: 15.4 }), TODAY).signs))).toBe(false);
+  });
+});
+
+const ride = (daysAgo: number, minutes: number, feelsC?: number): RideDoc =>
+  ({ date: addDays(TODAY, -daysAgo), type: 'easy', minutes, ...(feelsC === undefined ? {} : { feelsC }) });
+
+describe('heat acclimation', () => {
+  it('starts at zero with no rides', () => {
+    expect(heatAcclimation([], TODAY)).toEqual({
+      level: 0, status: 'low', hotRides: 0, text: 'Heat acclimation 0% (low), no hot rides in 2 weeks',
+      advice: 'Keep hot rides shorter and easier, and drink more.',
+    });
+  });
+
+  it('builds with hot rides in the last week', () => {
+    const h = heatAcclimation([0, 1, 2, 4, 6].map((d) => ride(d, 60, 33)), TODAY);
+    expect(h).toEqual({ level: 50, status: 'building', hotRides: 5, text: 'Heat acclimation 50% (building), 5 hot rides in 2 weeks', advice: null });
+  });
+
+  it('caps at 100 and calls it acclimated', () => {
+    const h = heatAcclimation(Array.from({ length: 10 }, (_, i) => ride(i % 7, 120, 35)), TODAY);
+    expect([h.level, h.status, h.text]).toEqual([100, 'acclimated', 'Heat acclimation 100% (acclimated), 10 hot rides in 2 weeks']);
+  });
+
+  it('fades: a 14-day-old ride counts half, a 21-day-old one nothing', () => {
+    expect(heatAcclimation([ride(14, 60, 33)], TODAY).level).toBe(5);
+    expect(heatAcclimation([ride(21, 60, 33)], TODAY).level).toBe(0);
+    expect(heatAcclimation([ride(-1, 60, 33)], TODAY).level).toBe(0); // a future-dated doc is ignored
+  });
+
+  it('ignores short rides; a warm ride adds a little but is not a hot ride', () => {
+    expect(heatAcclimation([ride(1, 15, 35)], TODAY).level).toBe(0);
+    const warm = heatAcclimation([ride(1, 60, 29), ride(2, 60, 29), ride(3, 60, 29)], TODAY);
+    expect([warm.level, warm.hotRides]).toEqual([10, 0]);
+    expect(heatAcclimation([ride(1, 90, 33)], TODAY).level).toBe(15); // 90 min caps the dose at 1.5
+  });
+
+  it('is unknown when recent rides have no temperature', () => {
+    expect(heatAcclimation([ride(1, 60), ride(3, 45)], TODAY)).toEqual({
+      level: 0, status: 'unknown', hotRides: 0, text: 'Heat acclimation unknown: no ride temperatures yet', advice: null,
+    });
+    // An old ride with a temperature doesn't make recent ones known.
+    expect(heatAcclimation([ride(1, 60), ride(25, 60, 33)], TODAY).status).toBe('unknown');
+  });
+
+  it('says one hot ride in the singular, and writes no emoji', () => {
+    const h = heatAcclimation([ride(1, 60, 33)], TODAY);
+    expect(h.text).toBe('Heat acclimation 10% (low), 1 hot ride in 2 weeks');
+    expect(EMOJI.test(h.text + (h.advice ?? ''))).toBe(false);
   });
 });
