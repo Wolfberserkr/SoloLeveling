@@ -117,6 +117,15 @@ describe('heat acclimation', () => {
     expect(heatAcclimation([ride(1, 60), ride(25, 60, 33)], TODAY).status).toBe('unknown');
   });
 
+  it('notes recent rides without a temperature and then holds back the low advice', () => {
+    expect(heatAcclimation([ride(1, 60, 33), ride(2, 60), ride(3, 15)], TODAY)).toEqual({
+      level: 10, status: 'low', hotRides: 1, advice: null,
+      text: 'Heat acclimation 10% (low), 1 hot ride in 2 weeks; 1 ride had no temperature',
+    });
+    const two = heatAcclimation([ride(1, 60, 33), ride(2, 60), ride(4, 45), ride(25, 60)], TODAY);
+    expect(two.text).toBe('Heat acclimation 10% (low), 1 hot ride in 2 weeks; 2 rides had no temperature');
+  });
+
   it('says one hot ride in the singular, and writes no emoji', () => {
     const h = heatAcclimation([ride(1, 60, 33)], TODAY);
     expect(h.text).toBe('Heat acclimation 10% (low), 1 hot ride in 2 weeks');
@@ -159,6 +168,15 @@ describe('personal patterns', () => {
     const w = world([...rep(6, { shift: 'morning', sleepH: 6.1 }), ...rep(6, { shift: 'mid', sleepH: 7.3 }), ...rep(8, { sleepH: 7.5 })]);
     expect(patterns(w.input, w.days, TODAY)).toEqual([{
       id: 'sleepByShift', text: 'You sleep 1.4 h less before morning shifts (6.1 h vs 7.5 h on days off).', detail: 'From 6 and 8 days in the last 90.',
+    }]);
+  });
+
+  it('sleep by shift: the day a night shift ends is not a day off', () => {
+    const specs: DaySpec[] = [];
+    for (let i = 0; i < 12; i++) specs.push(i % 2 === 0 ? { shift: 'night', sleepH: 6.5 } : { sleepH: 4 });
+    const w = world([...specs, ...rep(8, { sleepH: 7.5 })]);
+    expect(patterns(w.input, w.days, TODAY)).toEqual([{
+      id: 'sleepByShift', text: 'You sleep 1.0 h less before night shifts (6.5 h vs 7.5 h on days off).', detail: 'From 6 and 8 days in the last 90.',
     }]);
   });
 

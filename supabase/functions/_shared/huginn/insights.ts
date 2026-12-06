@@ -79,6 +79,9 @@ export function heatAcclimation(rides: RideDoc[], today: string): Heat {
   if (recent.length && !measured.length) {
     return { level: 0, status: 'unknown', hotRides: 0, text: 'Heat acclimation unknown: no ride temperatures yet', advice: null };
   }
+  // Rides of 20+ min with no temperature (rides typed in by hand never get one) are left out of the dose, so the
+  // level is a floor: say so, and hold back the "low" advice.
+  const unmeasured = recent.filter(({ r }) => r.minutes >= MIN_RIDE && !measured.some((m) => m.r === r)).length;
   let sum = 0, hot = 0;
   for (const { r, age } of measured) {
     if (!(r.minutes >= MIN_RIDE)) continue;
@@ -91,9 +94,10 @@ export function heatAcclimation(rides: RideDoc[], today: string): Heat {
   const level = Math.min(100, Math.round(10 * sum));
   const status = level < 35 ? 'low' : level < 70 ? 'building' : 'acclimated';
   const rides2w = hot === 0 ? 'no hot rides' : hot === 1 ? '1 hot ride' : `${hot} hot rides`;
+  const note = unmeasured === 0 ? '' : `; ${unmeasured === 1 ? '1 ride' : `${unmeasured} rides`} had no temperature`;
   return {
-    level, status, hotRides: hot, text: `Heat acclimation ${level}% (${status}), ${rides2w} in 2 weeks`,
-    advice: status === 'low' ? 'Keep hot rides shorter and easier, and drink more.' : null,
+    level, status, hotRides: hot, text: `Heat acclimation ${level}% (${status}), ${rides2w} in 2 weeks${note}`,
+    advice: status === 'low' && unmeasured === 0 ? 'Keep hot rides shorter and easier, and drink more.' : null,
   };
 }
 
@@ -123,7 +127,8 @@ export function patterns(input: HuginnInput, days: DayRow[], today: string): Pat
 
   // 1. Sleep before each kind of shift against days off.
   const sleep = [...health.values()].filter((h) => h.sleepH !== undefined);
-  const off = sleep.filter((h) => !shiftStarting.has(h.date)).map((h) => h.sleepH as number);
+  // A day off starts no shift and ends no night shift (that morning's short day-sleep belongs to the night block).
+  const off = sleep.filter((h) => !shiftStarting.has(h.date) && !nightEnding.has(h.date)).map((h) => h.sleepH as number);
   if (off.length >= MIN_N) {
     let best: { kind: string; k: number[]; diff: number } | null = null;
     for (const kind of ['morning', 'mid', 'night']) {
