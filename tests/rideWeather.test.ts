@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zonedTime, type DayPlan, DEFAULT_PREFS } from '../supabase/functions/_shared/lifeLogic';
 import {
-  bestRide, busyTimes, compass, forecastUrl, parseForecast, rainSpan, rideLines, rideRefreshDue, rideRow, uvSpan, verdictOf,
+  bestRide, busyTimes, compass, forecastUrl, parseForecast, rainSpan, rideFromPlan, rideLines, rideRefreshDue, rideRow, uvSpan, verdictOf,
   type Busy, type Forecast, type RideRowDb,
 } from '../supabase/functions/_shared/rideWeather';
 
@@ -204,9 +204,23 @@ describe('ride weather: busy times and refresh', () => {
     ]);
   });
 
-  it('refreshes at minute 7, or at once when today is missing', () => {
+  it('refreshes at minute 7, or every 5 minutes while today is missing', () => {
     expect(rideRefreshDue(7, true)).toBe(true);
     expect(rideRefreshDue(8, true)).toBe(false);
-    expect(rideRefreshDue(31, false)).toBe(true);
+    expect(rideRefreshDue(30, false)).toBe(true);
+    expect(rideRefreshDue(31, false)).toBe(false);
+  });
+
+  it('takes the ride length and code from the Viking plan, else nothing', () => {
+    const plan = { days: [
+      { date: '2026-12-07', kind: 'gym', session: 'UA' },
+      { date: '2026-12-08', kind: 'ride', ride: { code: 'E1', minutes: 75 } },
+      { date: '2026-12-09', kind: 'ride', ride: { code: 'H1' } },
+    ] };
+    expect(rideFromPlan(plan, '2026-12-08')).toEqual({ minutes: 75, code: 'E1' });
+    expect(rideFromPlan(plan, '2026-12-07')).toBeNull();
+    expect(rideFromPlan(plan, '2026-12-09')).toBeNull();
+    expect(rideFromPlan(null, '2026-12-08')).toBeNull();
+    expect(rideFromPlan({ days: 'x' }, '2026-12-08')).toBeNull();
   });
 });

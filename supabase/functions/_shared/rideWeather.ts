@@ -183,7 +183,21 @@ export function rideLines(row: RideRowDb, tz: string): string[] {
   return lines;
 }
 
-/** Fetch at minute 7 of each hour, or at once when today's row is missing. */
+/** Fetch at minute 7 of each hour; while today's row is missing, every 5 minutes (so a failing fetch can't run every
+ *  minute). */
 export function rideRefreshDue(minute: number, hasToday: boolean): boolean {
-  return minute === 7 || !hasToday;
+  return minute === 7 || (!hasToday && minute % 5 === 0);
+}
+
+/** Ride length when Project Viking has no ride that day. */
+export const DEFAULT_RIDE_MINUTES = 60;
+
+/** The ride Project Viking plans for [date] (its plan/current doc), when it has one with a length. */
+export function rideFromPlan(planCurrent: unknown, date: string): { minutes: number; code: string } | null {
+  const days = (planCurrent as { days?: unknown } | null)?.days;
+  if (!Array.isArray(days)) return null;
+  const d = days.find((x) => (x as { date?: unknown })?.date === date) as { kind?: unknown; ride?: { code?: unknown; minutes?: unknown } } | undefined;
+  const m = Number(d?.ride?.minutes);
+  if (d?.kind !== 'ride' || !Number.isFinite(m) || m <= 0) return null;
+  return { minutes: m, code: String(d.ride?.code ?? '') };
 }

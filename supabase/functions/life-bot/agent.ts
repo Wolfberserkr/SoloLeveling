@@ -8,6 +8,7 @@ import {
   addDays, advanceDue, apiCostMicros, AWG_RATES, budgetStatus, eventClashes, eventReminders, formatMoney, freeWindows, hhmm, listFor,
   localParts, parseRecur, readPrefs, recurLabel, TASK_LISTS, toAwgMinor, zonedTime, type Cadence, type Interval,
 } from '../_shared/lifeLogic.ts';
+import { rideLines, type RideRowDb } from '../_shared/rideWeather.ts';
 import type { Keyboard } from './telegram.ts';
 import { addTasks, completeTask, deleteTask, pushTask } from './tasks.ts';
 import { gtasksEnabled } from './gtasks.ts';
@@ -668,19 +669,21 @@ async function runTool(ctx: Ctx, name: string, input: Row): Promise<unknown> {
     case 'get_schedule': {
       const from = new Date(`${input.from}T00:00:00Z`).getTime() - 86400000;
       const to = new Date(`${input.to}T23:59:59Z`).getTime() + 86400000;
-      const [shifts, cal, plans] = await Promise.all([
+      const [shifts, cal, plans, rides] = await Promise.all([
         db.from('life_shifts').select('id,starts_at,ends_at,kind,status').eq('user_id', userId).neq('status', 'cancelled')
           .gte('starts_at', new Date(from).toISOString()).lte('starts_at', new Date(to).toISOString()).order('starts_at'),
         liveEvents(db, userId, new Date(from), new Date(to)),
         db.from('life_day_plan').select('local_date,shift_kind,wake_at,bed_at,nap_from,nap_to,caffeine_by,briefing_at,train_window')
           .eq('user_id', userId).gte('local_date', input.from).lte('local_date', input.to).order('local_date'),
+        db.from('life_ride_weather').select('*').eq('user_id', userId).gte('local_date', input.from).lte('local_date', input.to),
       ]);
+      const rideByDate = new Map(((rides.data ?? []) as Row[]).map((r) => [String(r.local_date), rideLines(r as unknown as RideRowDb, ctx.tz)]));
       const loc = (iso: unknown) => (iso ? `${localParts(new Date(String(iso)), ctx.tz).date} ${new Intl.DateTimeFormat('en-GB', { timeZone: ctx.tz, hour: '2-digit', minute: '2-digit' }).format(new Date(String(iso)))}` : null);
       return {
         timezone: ctx.tz,
         shifts: (must(shifts) as Row[]).map((s) => ({ id: s.id, kind: s.kind, status: s.status, start: loc(s.starts_at), end: loc(s.ends_at) })),
         events: cal.events.map((e) => ({ title: e.title, start: loc(e.start), end: loc(e.end), allDay: e.allDay })),
-        dayPlans: (must(plans) as Row[]).map((p) => ({ date: p.local_date, shift: p.shift_kind ?? 'off', bed: loc(p.bed_at), wake: loc(p.wake_at), nap: p.nap_from ? `${loc(p.nap_from)}–${loc(p.nap_to)}` : null, caffeine: loc(p.caffeine_by), briefing: loc(p.briefing_at), train: p.train_window })),
+        dayPlans: (must(plans) as Row[]).map((p) => ({ date: p.local_date, shift: p.shift_kind ?? 'off', bed: loc(p.bed_at), wake: loc(p.wake_at), nap: p.nap_from ? `${loc(p.nap_from)}–${loc(p.nap_to)}` : null, caffeine: loc(p.caffeine_by), briefing: loc(p.briefing_at), train: p.train_window, ride: rideByDate.get(String(p.local_date)) ?? null })),
         note: cal.live ? 'Calendar events are live from Google Calendar.' : 'Calendar events are mirrored by the background sync every 3 hours and may lag up to 3 hours.',
       };
     }
