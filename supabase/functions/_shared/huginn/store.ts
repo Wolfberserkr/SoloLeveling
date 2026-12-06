@@ -8,6 +8,7 @@
 // (checklist ticks), viking_docs weights (new dates only) and
 // life_tasks.done_at + updated_at. No DELETE anywhere: stale XP is zeroed.
 // ═════════════════════════════════════════════════════════════════════════
+import { insightsFor } from './insights.ts';
 import { addDays, readPrefs, safeTz, shiftKind } from '../lifeLogic.ts';
 import { COLLS, emptyData, type Coll, type Settings, type WeightDoc } from '../viking/logic.ts';
 import type { PlanCurrent } from '../viking/planner.ts';
@@ -63,6 +64,8 @@ function healthDay(r: Row): HealthDay {
     if (v !== undefined) h[k] = v;
   }
   if (typeof d.hrvStatus === 'string') h.hrvStatus = d.hrvStatus;
+  const resp = finite(d.respiration); // breaths per minute during sleep
+  if (resp !== undefined) h.resp = resp;
   return h;
 }
 
@@ -243,6 +246,14 @@ export async function loadInput(db: Db, owner: Owner, now: Date): Promise<Huginn
   return inputFromRows(await loadSources(db, owner), now);
 }
 
+/** Upserts the owner's one insights row. Last and non-fatal: events and stats are already saved, so a failure (say
+ *  migration 0042 not applied yet) is logged and the run still succeeds. */
+export async function writeInsights(db: Db, row: Row): Promise<boolean> {
+  const { error } = await db.from('huginn_insights').upsert([row], { onConflict: 'user_id' });
+  if (error) console.error(`huginn_insights upsert failed: ${error.message ?? String(error)}`);
+  return !error;
+}
+
 async function upsertAll(db: Db, table: string, rows: Row[], onConflict: string): Promise<void> {
   for (const c of chunks(rows, S.chunk)) {
     const { error } = await db.from(table).upsert(c, { onConflict });
@@ -292,6 +303,7 @@ export async function compute(db: Db, owner: Owner, now: Date = new Date()): Pro
   await upsertAll(db, 'huginn_days', days, 'user_id,local_date');
   await upsertAll(db, 'huginn_xp', xpUpserts(uid, result.xp, storedXp), 'user_id,local_date,stat,source,ref');
   await upsertAll(db, 'huginn_stats', statRows(uid, result, at), 'user_id,stat');
+  await writeInsights(db, { user_id: uid, data: insightsFor(input, result), computed_at: at });
   return { today: result.today, events: fresh.length, day: days.find((d) => d.local_date === result.today) ?? null };
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diffEvents, eventText } from '../supabase/functions/_shared/huginn/events.ts';
+import { insightsFor } from '../supabase/functions/_shared/huginn/insights.ts';
 import { replay } from '../supabase/functions/_shared/huginn/replay.ts';
 import { STATS, type ComputeResult, type DayRow, type HealthDay, type HuginnInput, type ShiftRow, type StatKey, type TaskRow } from '../supabase/functions/_shared/huginn/types.ts';
 import { grantsFor, levelFor, xpForLevel } from '../supabase/functions/_shared/huginn/xp.ts';
@@ -306,6 +307,44 @@ describe('diffEvents', () => {
     result.days[0].forecast!.score = 50;
     expect(diffEvents(result.stats, 1, result, mk({ now: new Date('2026-12-04T23:45:00Z') }))).toEqual([]);
   });
+  const sick = (): HealthDay[] => {
+    const h: HealthDay[] = [];
+    for (let i = 30; i >= 1; i--) h.push({ date: addDays('2026-12-04', -i), rhr: 52, hrv: 60, resp: 14 });
+    h.push({ date: '2026-12-04', rhr: 59, hrv: 47, resp: 15.4 });
+    return h;
+  };
+  it('possible illness → one illness_watch for the day, after any planned sleep', () => {
+    const result = lowResult();
+    result.days[0].forecast = null;
+    const now = new Date('2026-12-04T14:00:00Z');
+    const ev = diffEvents(result.stats, 1, result, mk({ health: sick(), now }));
+    expect(ev).toEqual([{
+      kind: 'illness_watch', stat: null, date: '2026-12-04', sendAfter: now.toISOString(),
+      payload: { signs: [
+        { metric: 'rhr', delta: 7, text: 'resting HR +7 bpm' }, { metric: 'hrv', delta: -22, text: 'HRV -22%' }, { metric: 'resp', delta: 1.4, text: 'breathing +1.4/min' },
+      ] },
+    }]);
+    const plans = [{ date: '2026-12-04', wakeAt: '2026-12-04T15:00:00Z', bedAt: '2026-12-04T07:00:00Z', napFrom: null, napTo: null, shiftKind: 'off' }];
+    expect(diffEvents(result.stats, 1, result, mk({ health: sick(), plans, now }))[0].sendAfter).toBe('2026-12-04T15:00:00.000Z');
+    expect(diffEvents(null, null, result, mk({ health: sick(), now }))).toEqual([]); // first run
+    const well = sick().map((h) => (h.date === '2026-12-04' ? { ...h, rhr: 52, hrv: 60, resp: 14 } : h));
+    expect(diffEvents(result.stats, 1, result, mk({ health: well, now }))).toEqual([]);
+  });
+  it('illness_watch is keyed by the health day judged, so the next day re-check of the same reading reuses its key', () => {
+    const result = lowResult();
+    result.days[0].forecast = null;
+    result.today = '2026-12-05'; // 00:30 local on D+1, before that day's health row is in
+    const ev = diffEvents(result.stats, 1, result, mk({ health: sick(), now: new Date('2026-12-05T04:30:00Z') }));
+    expect(ev.map((e) => [e.kind, e.date])).toEqual([['illness_watch', '2026-12-04']]);
+  });
+  it('insightsFor bundles the illness check, heat and patterns for the stored row', () => {
+    const result = lowResult();
+    const ins = insightsFor(mk({ health: sick(), now: new Date('2026-12-04T14:00:00Z') }), result);
+    expect(ins.illness.status).toBe('watch');
+    expect(ins.heat).toMatchObject({ level: 0, status: 'low' });
+    expect(ins.patterns).toEqual([]);
+  });
+
   it('quiet hours: level-up, overall and fading during a planned sleep wait for that wake', () => {
     const viking = emptyData();
     for (const d of ['2026-11-01', '2026-11-03', '2026-11-05']) gym(viking, d);
@@ -326,6 +365,11 @@ describe('diffEvents', () => {
 });
 
 describe('eventText', () => {
+  it('writes the illness warning as plain text', () => {
+    const e = { kind: 'illness_watch' as const, stat: null, date: '2026-12-04', sendAfter: '2026-12-04T14:00:00.000Z',
+      payload: { signs: [{ metric: 'rhr', delta: 7, text: 'resting HR +7 bpm' }, { metric: 'hrv', delta: -22, text: 'HRV -22%' }] } };
+    expect(eventText(e)).toBe('Possible illness: resting HR +7 bpm, HRV -22% vs your normal. Rest, drink more, keep training easy today.');
+  });
   it('formats Telegram HTML', () => {
     const at = '2026-12-04T14:00:00.000Z';
     expect(eventText({ kind: 'level_up', stat: 'str', date: '2026-12-04', payload: { level: 12 }, sendAfter: at })).toBe('🛡 <b>Strength reached level 12</b>');

@@ -19,6 +19,10 @@ import { gtasksEnabled } from './gtasks.ts';
 import type { Db } from './agent.ts';
 import { runVikingTick } from '../_shared/viking/engine.ts';
 import { supabaseStore, vikingOn, withVikingLease } from './viking.ts';
+import {
+  ARUBA, DEFAULT_RIDE_MINUTES, bestRide, busyTimes, coversDay, forecastUrl, mergeTodayRide, parseForecast, rainSpan, rideFromPlan, rideLines, rideRefreshDue, rideRow, uvSpan,
+  type RideRowDb,
+} from '../_shared/rideWeather.ts';
 
 type Row = Record<string, unknown>;
 const INBOX_DIGEST_AT = '19:00';
@@ -65,6 +69,13 @@ async function tickUser(db: Db, p: Row, now: Date) {
 
   // 1. Day plans (every 15 minutes, or when today's is missing).
   const plans = await refreshPlans(db, userId, tz, prefs, today, lp.minute % 15 === 0);
+
+  // 1a. Ride weather for today and tomorrow (hourly, from Open-Meteo). Best effort.
+  try {
+    await refreshRideWeather(db, userId, tz, prefs, plans, today, now, lp.minute, vikingOn(p.prefs));
+  } catch (err) {
+    console.error('life tick: ride weather failed', err);
+  }
 
   // 1b. Project Viking: import Garmin sessions, settle, plan, place blocks.
   // The raw prefs: readPrefs keeps only the sleep/briefing keys.
@@ -228,6 +239,39 @@ async function refreshPlans(db: Db, userId: string, tz: string, prefs: LifePrefs
   return plans;
 }
 
+/** Scores the forecast around the plans' shifts and sleeps and stores today's and tomorrow's ride rows. A failed
+ *  fetch throws before anything is written, so the old rows stay. */
+async function refreshRideWeather(
+  db: Db, userId: string, tz: string, prefs: LifePrefs, plans: DayPlan[], today: string, now: Date, minute: number, viking: boolean,
+) {
+  const { data: existing, error: readError } = await db.from('life_ride_weather').select('*').eq('user_id', userId).eq('local_date', today).maybeSingle();
+  if (readError) throw new Error(`life_ride_weather read failed: ${readError.message}`);
+  if (!rideRefreshDue(minute, !!existing)) return;
+  const res = await fetch(forecastUrl(ARUBA.lat, ARUBA.lon), { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+  const forecast = parseForecast(await res.json());
+  let vikingPlan: unknown = null;
+  if (viking) {
+    const { data } = await db.from('viking_docs').select('data').eq('user_id', userId).eq('coll', 'plan').eq('doc_id', 'current').maybeSingle();
+    vikingPlan = (data as Row | null)?.data ?? null;
+  }
+  const days = [today, addDays(today, 1)];
+  // A forecast that doesn't cover a day would read as "no daylight gap"; keep the old rows and log instead.
+  const gap = days.find((d) => !coversDay(forecast, d, tz));
+  if (gap) throw new Error(`Open-Meteo forecast doesn't cover ${gap}`);
+  const busy = busyTimes(plans, prefs);
+  const rows = days.map((d) => {
+    const planned = rideFromPlan(vikingPlan, d);
+    const minutes = planned?.minutes ?? DEFAULT_RIDE_MINUTES;
+    const ride = bestRide(forecast, d, tz, busy, minutes, now);
+    const fresh = rideRow(d, ride, minutes, planned?.code ?? null, uvSpan(forecast, d, tz), rainSpan(forecast, d, tz, now), now);
+    const row = d === today ? mergeTodayRide(existing as RideRowDb | null, fresh, now) : fresh;
+    return { user_id: userId, ...row, updated_at: now.toISOString() };
+  });
+  const { error } = await db.from('life_ride_weather').upsert(rows, { onConflict: 'user_id,local_date' });
+  if (error) throw new Error(`life_ride_weather upsert failed: ${error.message}`);
+}
+
 async function budgetNudges(db: Db, userId: string, today: string, nudge: (k: string, t: string) => Promise<void>) {
   const month = `${today.slice(0, 7)}-01`;
   const [{ data: budgets }, { data: spend }] = await Promise.all([
@@ -263,18 +307,20 @@ async function apiBudgetNudge(db: Db, userId: string, today: string, nudge: (k: 
 }
 
 async function basicBriefing(db: Db, userId: string, tz: string, plan: DayPlan, today: string, next?: DayPlan): Promise<string> {
-  const [{ data: events }, { data: tasks }, { data: bills }, { data: health }] = await Promise.all([
+  const [{ data: events }, { data: tasks }, { data: bills }, { data: health }, { data: ride }] = await Promise.all([
     db.from('life_calendar_cache').select('starts_at,title,all_day').eq('user_id', userId)
       .gte('starts_at', zonedTime(today, '00:00', tz).toISOString()).lt('starts_at', zonedTime(addDays(today, 1), '00:00', tz).toISOString()).order('starts_at').limit(10),
     db.from('life_tasks').select('title,list,due_on').eq('user_id', userId).is('done_at', null).lte('due_on', today).order('due_on').limit(8),
     db.from('life_bills').select('name,next_due').eq('user_id', userId).eq('active', true).lte('next_due', addDays(today, 3)).order('next_due'),
     db.from('life_health').select('data').eq('user_id', userId).eq('local_date', today).maybeSingle(),
+    db.from('life_ride_weather').select('*').eq('user_id', userId).eq('local_date', today).maybeSingle(),
   ]);
   const lines = [`☀️ <b>${new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(plan.wakeAt)}</b>`];
   lines.push(plan.shift ? `🛡 ${cap(plan.kind)} shift ${hhmm(plan.shift.startsAt, tz)}–${hhmm(plan.shift.endsAt, tz)}` : '🏝 Day off');
   const h = health?.data as Row | undefined;
   if (h) lines.push(`🔋 Sleep ${h.sleepH ?? '?'} h · HRV ${h.hrvStatus ?? h.hrv ?? '?'} · Body battery ${h.bodyBattery ?? '?'}`);
   lines.push(`🚴 Train: ${plan.trainWindow}`);
+  if (ride) lines.push(...rideLines(ride as RideRowDb, tz));
   if (plan.napFrom) lines.push(`😴 Nap ${hhmm(plan.napFrom, tz)}–${hhmm(plan.napTo!, tz)}`);
   const caffeine = caffeineLine(next, tz);
   if (caffeine) lines.push(caffeine);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyWrites, chunks, dayRows, daysToWrite, eventRows, inputFromRows, insertedEvents, prevFromRows, statRows, xpUpserts, type MergeDoc, type SourceRows,
+  applyWrites, chunks, writeInsights, dayRows, daysToWrite, eventRows, inputFromRows, insertedEvents, prevFromRows, statRows, xpUpserts, type MergeDoc, type SourceRows,
 } from '../supabase/functions/_shared/huginn/store.ts';
 import type { ComputeResult, HuginnEvent, XpRow } from '../supabase/functions/_shared/huginn/types.ts';
 
@@ -31,6 +31,11 @@ describe('inputFromRows', () => {
       { date: '2026-12-03' },
       { date: '2026-12-04', hrv: 24, rhr: 67, sleepH: 5.73, sleepScore: 68, bodyBattery: 31, sleepStress: 25, steps: 9000, hrvStatus: 'LOW' },
     ]);
+  });
+
+  it('maps life_health respiration (breaths per minute during sleep) to resp', () => {
+    const input = inputFromRows(src({ health: [{ local_date: '2026-12-04', data: { respiration: 14.2, rhr: 52 } }, { local_date: '2026-12-05', data: { respiration: 'x' } }] }), NOW);
+    expect(input.health).toEqual([{ date: '2026-12-04', rhr: 52, resp: 14.2 }, { date: '2026-12-05' }]);
   });
 
   it('maps life_day_plan rows with ISO timestamps', () => {
@@ -234,5 +239,26 @@ describe('applyWrites', () => {
     expect(calls[0].update.done_at).toBe('2026-12-04T16:00:00.000Z');
     expect(typeof calls[0].update.updated_at).toBe('string');
     expect(calls[0].eq).toEqual([['id', 't1'], ['user_id', U]]);
+  });
+});
+
+describe('writeInsights', () => {
+  const row = { user_id: U, data: {}, computed_at: NOW.toISOString() };
+  const dbWith = (error: { message: string } | null, seen: unknown[]) => ({
+    from(table: string) { return { upsert(r: unknown, o: unknown) { seen.push([table, r, o]); return Promise.resolve({ error }); } }; },
+  });
+  it('upserts the one insights row per owner', async () => {
+    const seen: unknown[] = [];
+    expect(await writeInsights(dbWith(null, seen), row)).toBe(true);
+    expect(seen).toEqual([['huginn_insights', [row], { onConflict: 'user_id' }]]);
+  });
+  it('a failed write (say the table is not migrated yet) is logged, not thrown: events and stats are already saved', async () => {
+    const logged: unknown[] = [];
+    const orig = console.error;
+    console.error = (...a: unknown[]) => { logged.push(a.join(' ')); };
+    try {
+      expect(await writeInsights(dbWith({ message: 'relation "huginn_insights" does not exist' }, []), row)).toBe(false);
+    } finally { console.error = orig; }
+    expect(logged).toEqual(['huginn_insights upsert failed: relation "huginn_insights" does not exist']);
   });
 });
