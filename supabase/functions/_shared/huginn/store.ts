@@ -8,6 +8,7 @@
 // (checklist ticks), viking_docs weights (new dates only) and
 // life_tasks.done_at + updated_at. No DELETE anywhere: stale XP is zeroed.
 // ═════════════════════════════════════════════════════════════════════════
+import { insightsFor } from './insights.ts';
 import { addDays, readPrefs, safeTz, shiftKind } from '../lifeLogic.ts';
 import { COLLS, emptyData, type Coll, type Settings, type WeightDoc } from '../viking/logic.ts';
 import type { PlanCurrent } from '../viking/planner.ts';
@@ -63,6 +64,8 @@ function healthDay(r: Row): HealthDay {
     if (v !== undefined) h[k] = v;
   }
   if (typeof d.hrvStatus === 'string') h.hrvStatus = d.hrvStatus;
+  const resp = finite(d.respiration); // breaths per minute during sleep
+  if (resp !== undefined) h.resp = resp;
   return h;
 }
 
@@ -292,6 +295,7 @@ export async function compute(db: Db, owner: Owner, now: Date = new Date()): Pro
   await upsertAll(db, 'huginn_days', days, 'user_id,local_date');
   await upsertAll(db, 'huginn_xp', xpUpserts(uid, result.xp, storedXp), 'user_id,local_date,stat,source,ref');
   await upsertAll(db, 'huginn_stats', statRows(uid, result, at), 'user_id,stat');
+  await upsertAll(db, 'huginn_insights', [{ user_id: uid, data: insightsFor(input, result), computed_at: at }], 'user_id');
   return { today: result.today, events: fresh.length, day: days.find((d) => d.local_date === result.today) ?? null };
 }
 

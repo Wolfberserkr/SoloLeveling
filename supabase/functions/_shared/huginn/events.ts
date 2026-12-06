@@ -2,6 +2,7 @@ import { localParts, zonedTime } from '../lifeLogic.ts';
 import { HUGINN } from './config.ts';
 import type { ComputeResult, HuginnEvent, HuginnInput, StatKey, StatState } from './types.ts';
 import { idleDays } from './xp.ts';
+import { illnessCheck, illnessText, type Sign } from './insights.ts';
 
 const A = HUGINN.alerts;
 const HOUR = 3600000;
@@ -49,6 +50,9 @@ export function diffEvents(prev: StatState[] | null, prevOverallLevel: number | 
       out.push({ kind: 'fading', stat: s.stat, date, payload: { idleDays: idleDays(s.lastXpDate, date) }, sendAfter: now });
     }
   }
+  // Possible illness: once per day (the event key), after any planned sleep.
+  const ill = illnessCheck(input.health, date);
+  if (ill.status === 'watch') out.push({ kind: 'illness_watch', stat: null, date, payload: { signs: ill.signs }, sendAfter: now });
   // Judged only from one cron interval before the send time, so the text is the forecast at send time.
   const f = result.days.find((d) => d.date === date)?.forecast;
   const at = lowForecastAt(input, date);
@@ -76,6 +80,8 @@ export function eventText(ev: HuginnEvent): string {
       return `${A.icons.fading} <b>${name} is fading</b> · ${ev.stat ? A.idle[ev.stat] : ''} for ${Number(p.idleDays)} days`;
     case 'low_forecast':
       return `${A.icons.forecast} <b>Tomorrow ≈ ${Number(p.score)}</b> · ${esc(String(p.why ?? ''))}`;
+    case 'illness_watch': // plain text, no icon
+      return esc(illnessText(Array.isArray(p.signs) ? (p.signs as Sign[]) : []));
     default:
       return `${A.icons.other} <b>${A.other}</b>`;
   }

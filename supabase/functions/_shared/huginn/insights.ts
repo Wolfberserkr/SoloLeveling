@@ -5,7 +5,7 @@
 // Plain text only: no emoji in anything this file writes.
 // ═════════════════════════════════════════════════════════════════════════
 import { addDays, localParts } from '../lifeLogic.ts';
-import type { DayRow, HealthDay, HuginnInput } from './types.ts';
+import type { ComputeResult, DayRow, HealthDay, HuginnInput } from './types.ts';
 import type { RideDoc } from '../viking/logic.ts';
 
 const EPS = 1e-9;
@@ -188,4 +188,17 @@ export function patterns(input: HuginnInput, days: DayRow[], today: string): Pat
     });
   }
   return out;
+}
+
+// ── The stored row ───────────────────────────────────────────────────────────
+
+export type Insights = { illness: Illness; heat: Heat; patterns: Pattern[] };
+
+/** What compute() stores in huginn_insights.data for the app. */
+export function insightsFor(input: HuginnInput, result: ComputeResult): Insights {
+  return {
+    illness: illnessCheck(input.health, result.today),
+    heat: heatAcclimation(Object.values(input.viking.rides ?? {}), result.today),
+    patterns: patterns(input, result.days, result.today),
+  };
 }

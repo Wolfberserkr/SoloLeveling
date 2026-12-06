@@ -33,6 +33,11 @@ describe('inputFromRows', () => {
     ]);
   });
 
+  it('maps life_health respiration (breaths per minute during sleep) to resp', () => {
+    const input = inputFromRows(src({ health: [{ local_date: '2026-12-04', data: { respiration: 14.2, rhr: 52 } }, { local_date: '2026-12-05', data: { respiration: 'x' } }] }), NOW);
+    expect(input.health).toEqual([{ date: '2026-12-04', rhr: 52, resp: 14.2 }, { date: '2026-12-05' }]);
+  });
+
   it('maps life_day_plan rows with ISO timestamps', () => {
     const input = inputFromRows(src({
       plans: [{ local_date: '2026-12-04', wake_at: '2026-12-04T17:00:00+00:00', bed_at: null, nap_from: null, nap_to: null, shift_kind: 'Night' }],

@@ -16,5 +16,5 @@ export type StatState = { stat: StatKey; xp: number; level: number; lastXpDate: 
 export type ChecklistItem = { id: string; group: 'training' | 'fuel' | 'weigh' | 'tasks'; label: string; done: boolean; auto: boolean; tappable: boolean };
 export type DayMetrics = { hrv?: number; rhr?: number; sleepH?: number; bodyBattery?: number };
 export type DayRow = { date: string; readiness: Readiness | null; forecast: Forecast | null; checklist: ChecklistItem[]; metrics: DayMetrics | null };
-export type HuginnEvent = { kind: 'level_up' | 'overall_level_up' | 'fading' | 'low_forecast'; stat: StatKey | null; date: string; payload: Record<string, unknown>; sendAfter: string };
+export type HuginnEvent = { kind: 'level_up' | 'overall_level_up' | 'fading' | 'low_forecast' | 'illness_watch'; stat: StatKey | null; date: string; payload: Record<string, unknown>; sendAfter: string };
 export type ComputeResult = { today: string; days: DayRow[]; xp: XpRow[]; stats: StatState[]; overall: { xp: number; level: number } };
