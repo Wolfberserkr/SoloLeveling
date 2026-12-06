@@ -50,9 +50,12 @@ export function diffEvents(prev: StatState[] | null, prevOverallLevel: number | 
       out.push({ kind: 'fading', stat: s.stat, date, payload: { idleDays: idleDays(s.lastXpDate, date) }, sendAfter: now });
     }
   }
-  // Possible illness: once per day (the event key), after any planned sleep.
+  // Possible illness: once per health day judged (the event key is that day, not today, so the next day's
+  // re-check of the same reading before its own row arrives does not send it again), after any planned sleep.
   const ill = illnessCheck(input.health, date);
-  if (ill.status === 'watch') out.push({ kind: 'illness_watch', stat: null, date, payload: { signs: ill.signs }, sendAfter: now });
+  if (ill.status === 'watch' && ill.date) {
+    out.push({ kind: 'illness_watch', stat: null, date: ill.date, payload: { signs: ill.signs }, sendAfter: now });
+  }
   // Judged only from one cron interval before the send time, so the text is the forecast at send time.
   const f = result.days.find((d) => d.date === date)?.forecast;
   const at = lowForecastAt(input, date);

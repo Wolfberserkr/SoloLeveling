@@ -330,6 +330,13 @@ describe('diffEvents', () => {
     const well = sick().map((h) => (h.date === '2026-12-04' ? { ...h, rhr: 52, hrv: 60, resp: 14 } : h));
     expect(diffEvents(result.stats, 1, result, mk({ health: well, now }))).toEqual([]);
   });
+  it('illness_watch is keyed by the health day judged, so the next day re-check of the same reading reuses its key', () => {
+    const result = lowResult();
+    result.days[0].forecast = null;
+    result.today = '2026-12-05'; // 00:30 local on D+1, before that day's health row is in
+    const ev = diffEvents(result.stats, 1, result, mk({ health: sick(), now: new Date('2026-12-05T04:30:00Z') }));
+    expect(ev.map((e) => [e.kind, e.date])).toEqual([['illness_watch', '2026-12-04']]);
+  });
   it('insightsFor bundles the illness check, heat and patterns for the stored row', () => {
     const result = lowResult();
     const ins = insightsFor(mk({ health: sick(), now: new Date('2026-12-04T14:00:00Z') }), result);
