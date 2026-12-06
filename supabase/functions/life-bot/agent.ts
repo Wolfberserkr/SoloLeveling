@@ -672,7 +672,7 @@ async function runTool(ctx: Ctx, name: string, input: Row): Promise<unknown> {
         db.from('life_shifts').select('id,starts_at,ends_at,kind,status').eq('user_id', userId).neq('status', 'cancelled')
           .gte('starts_at', new Date(from).toISOString()).lte('starts_at', new Date(to).toISOString()).order('starts_at'),
         liveEvents(db, userId, new Date(from), new Date(to)),
-        db.from('life_day_plan').select('local_date,shift_kind,wake_at,bed_at,nap_from,nap_to,briefing_at,train_window')
+        db.from('life_day_plan').select('local_date,shift_kind,wake_at,bed_at,nap_from,nap_to,caffeine_by,briefing_at,train_window')
           .eq('user_id', userId).gte('local_date', input.from).lte('local_date', input.to).order('local_date'),
       ]);
       const loc = (iso: unknown) => (iso ? `${localParts(new Date(String(iso)), ctx.tz).date} ${new Intl.DateTimeFormat('en-GB', { timeZone: ctx.tz, hour: '2-digit', minute: '2-digit' }).format(new Date(String(iso)))}` : null);
@@ -680,7 +680,7 @@ async function runTool(ctx: Ctx, name: string, input: Row): Promise<unknown> {
         timezone: ctx.tz,
         shifts: (must(shifts) as Row[]).map((s) => ({ id: s.id, kind: s.kind, status: s.status, start: loc(s.starts_at), end: loc(s.ends_at) })),
         events: cal.events.map((e) => ({ title: e.title, start: loc(e.start), end: loc(e.end), allDay: e.allDay })),
-        dayPlans: (must(plans) as Row[]).map((p) => ({ date: p.local_date, shift: p.shift_kind ?? 'off', bed: loc(p.bed_at), wake: loc(p.wake_at), nap: p.nap_from ? `${loc(p.nap_from)}–${loc(p.nap_to)}` : null, briefing: loc(p.briefing_at), train: p.train_window })),
+        dayPlans: (must(plans) as Row[]).map((p) => ({ date: p.local_date, shift: p.shift_kind ?? 'off', bed: loc(p.bed_at), wake: loc(p.wake_at), nap: p.nap_from ? `${loc(p.nap_from)}–${loc(p.nap_to)}` : null, caffeine: loc(p.caffeine_by), briefing: loc(p.briefing_at), train: p.train_window })),
         note: cal.live ? 'Calendar events are live from Google Calendar.' : 'Calendar events are mirrored by the background sync every 3 hours and may lag up to 3 hours.',
       };
     }

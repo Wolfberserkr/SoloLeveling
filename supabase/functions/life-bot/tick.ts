@@ -11,7 +11,7 @@
 // ═════════════════════════════════════════════════════════════════════════
 import {
   addDays, anchoredRemindAt, apiUsageLine, billsToFlag, budgetStatus, escapeHtml, formatMoney, hhmm, isDue, localParts, planDay,
-  readPrefs, safeTz, stepsNudge, windDownAt, zonedTime, type DayPlan, type ApiUsageSummary, type LifePrefs, type Shift,
+  caffeineLine, readPrefs, safeTz, stepsNudge, windDownAt, zonedTime, type DayPlan, type ApiUsageSummary, type LifePrefs, type Shift,
 } from '../_shared/lifeLogic.ts';
 import { sendMessage, type Keyboard } from './telegram.ts';
 import { rollHabits, spawnPending, syncGoogle } from './tasks.ts';
@@ -151,7 +151,7 @@ async function tickUser(db: Db, p: Row, now: Date) {
   if (todayPlan && now.getTime() - todayPlan.briefingAt.getTime() >= 10 * 60000 && now.getTime() - todayPlan.briefingAt.getTime() < 3 * 3600000) {
     const { data: row } = await db.from('life_day_plan').select('briefing_composed').eq('user_id', userId).eq('local_date', today).maybeSingle();
     if (!row?.briefing_composed && (await claim(db, userId, `brief:${today}`))) {
-      await sendMessage(chatId, await basicBriefing(db, userId, tz, todayPlan, today));
+      await sendMessage(chatId, await basicBriefing(db, userId, tz, todayPlan, today, plans.find((p) => p.date === addDays(today, 1))));
       await db.from('life_day_plan').update({ briefing_composed: true }).eq('user_id', userId).eq('local_date', today);
       nudges++;
     }
@@ -221,6 +221,7 @@ async function refreshPlans(db: Db, userId: string, tz: string, prefs: LifePrefs
       user_id: userId, local_date: p.date, shift_id: p.shift?.id ?? null, shift_kind: p.shift ? `${p.shift.label ?? cap(p.kind)}` : null,
       wake_at: p.wakeAt.toISOString(), bed_at: p.bedAt.toISOString(),
       nap_from: p.napFrom?.toISOString() ?? null, nap_to: p.napTo?.toISOString() ?? null,
+      caffeine_by: p.caffeineBy.toISOString(), wind_down_at: windDownAt(p, prefs).toISOString(),
       briefing_at: p.briefingAt.toISOString(), train_window: p.trainWindow, updated_at: new Date().toISOString(),
     })), { onConflict: 'user_id,local_date' });
   }
@@ -261,7 +262,7 @@ async function apiBudgetNudge(db: Db, userId: string, today: string, nudge: (k: 
     `${level === 'over' ? '🔴' : '🟠'} <b>Claude API</b>: $${Number(s.monthUsd).toFixed(2)} of your $${s.budgetUsd} monthly budget used (${Math.round(pct)}%). Say "set my API budget to $…" to change it.`);
 }
 
-async function basicBriefing(db: Db, userId: string, tz: string, plan: DayPlan, today: string): Promise<string> {
+async function basicBriefing(db: Db, userId: string, tz: string, plan: DayPlan, today: string, next?: DayPlan): Promise<string> {
   const [{ data: events }, { data: tasks }, { data: bills }, { data: health }] = await Promise.all([
     db.from('life_calendar_cache').select('starts_at,title,all_day').eq('user_id', userId)
       .gte('starts_at', zonedTime(today, '00:00', tz).toISOString()).lt('starts_at', zonedTime(addDays(today, 1), '00:00', tz).toISOString()).order('starts_at').limit(10),
@@ -275,6 +276,8 @@ async function basicBriefing(db: Db, userId: string, tz: string, plan: DayPlan, 
   if (h) lines.push(`🔋 Sleep ${h.sleepH ?? '?'} h · HRV ${h.hrvStatus ?? h.hrv ?? '?'} · Body battery ${h.bodyBattery ?? '?'}`);
   lines.push(`🚴 Train: ${plan.trainWindow}`);
   if (plan.napFrom) lines.push(`😴 Nap ${hhmm(plan.napFrom, tz)}–${hhmm(plan.napTo!, tz)}`);
+  const caffeine = caffeineLine(next, tz);
+  if (caffeine) lines.push(caffeine);
   for (const e of (events ?? []) as Row[]) lines.push(`📅 ${e.all_day ? 'All day' : hhmm(new Date(String(e.starts_at)), tz)} ${escapeHtml(String(e.title))}`);
   for (const t of (tasks ?? []) as Row[]) lines.push(`☑️ ${escapeHtml(String(t.title))} · ${escapeHtml(String(t.list ?? ''))}${String(t.due_on) < today ? ' <i>(overdue)</i>' : ''}`);
   for (const b of (bills ?? []) as Row[]) lines.push(`💳 ${escapeHtml(String(b.name))} due ${b.next_due}`);
