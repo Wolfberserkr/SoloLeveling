@@ -4,6 +4,8 @@ import { SLEIPNIR } from './config.ts';
 import type { RideDetail, RideRaw, Segment } from './types.ts';
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** Whole numbers for the fields the app reads as integers (Garmin and Strava can send fractions). */
+const int = (v: unknown): number | null => { const n = num(v); return n === null ? null : Math.round(n); };
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** At most `max` values spread evenly over the series, keeping the first and last. */
@@ -32,7 +34,8 @@ export function rideDetail(
   for (const e of before) {
     for (const s of e.segments) {
       const prev = best.get(s.id);
-      if (prev === undefined || s.elapsedS < prev) best.set(s.id, s.elapsedS);
+      const t = Math.round(s.elapsedS);
+      if (prev === undefined || t < prev) best.set(s.id, t);
     }
   }
 
@@ -44,10 +47,10 @@ export function rideDetail(
         id: e.segmentId,
         name: typeof e.name === 'string' ? e.name : 'Segment',
         distanceM: num(e.distanceM) ?? 0,
-        elapsedS: e.elapsedS,
-        prRank: num(e.prRank),
-        komRank: num(e.komRank),
-        deltaS: prev === undefined ? null : e.elapsedS - prev,
+        elapsedS: Math.round(e.elapsedS),
+        prRank: int(e.prRank),
+        komRank: int(e.komRank),
+        deltaS: prev === undefined ? null : Math.round(e.elapsedS) - prev,
       };
     });
 
@@ -66,10 +69,10 @@ export function rideDetail(
     title: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'Ride',
     startedAt,
     distanceM: num(raw.distanceM),
-    movingS: num(raw.movingS),
+    movingS: int(raw.movingS),
     elevGainM: num(raw.elevGainM),
-    avgHr: num(raw.avgHr),
-    maxHr: num(raw.maxHr),
+    avgHr: int(raw.avgHr),
+    maxHr: int(raw.maxHr),
     load: num(raw.load),
     te: num(raw.te),
     zoneS,

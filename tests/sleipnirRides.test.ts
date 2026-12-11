@@ -127,4 +127,12 @@ describe('rideNote', () => {
     const other = [{ startedAt: '2026-12-01T10:00:00Z', segments: [{ id: 's1', name: 'Climb', distanceM: 900, elapsedS: 300, prRank: 1, komRank: null, deltaS: null }] }];
     expect(rideDetail(raw, other, []).segments[0].deltaS).toBeNull();
   });
+
+  it('rounds the whole-number fields the app reads as integers', () => {
+    const d = rideDetail({ movingS: 5520.4, avgHr: 139.6, maxHr: 171.2, startedAt: '2026-12-08T10:00:00Z',
+      efforts: [{ segmentId: 's1', name: 'Climb', distanceM: 900.5, elapsedS: 285.7, prRank: 1, komRank: null }] },
+      [{ startedAt: '2026-12-01T10:00:00Z', segments: [{ id: 's1', name: 'Climb', distanceM: 900, elapsedS: 300.2, prRank: 1, komRank: null, deltaS: null }] }], []);
+    expect([d.movingS, d.avgHr, d.maxHr]).toEqual([5520, 140, 171]);
+    expect(d.segments[0]).toMatchObject({ elapsedS: 286, deltaS: -14, distanceM: 900.5 });
+  });
 });
