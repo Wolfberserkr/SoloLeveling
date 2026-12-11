@@ -111,4 +111,20 @@ describe('rideNote', () => {
     expect(rideNote(d, 90)).toBe('Load 92 (in line with your 28-day average of 90).');
     expect(rideNote(rideDetail({}, [], []), null)).toBe('Ride saved. Details arrive when Strava syncs.');
   });
+
+  it('orders rides by instant, whatever ISO form the start time is written in', () => {
+    const raw = { startedAt: '2026-12-08T10:00:00Z', efforts: [{ segmentId: 's1', name: 'Climb', distanceM: 900, elapsedS: 280, prRank: 1, komRank: null }] };
+    // 08:00-04:00 is 12:00Z, after this ride: it must not count as an earlier effort.
+    const later = [{ startedAt: '2026-12-08T08:00:00-04:00', segments: [{ id: 's1', name: 'Climb', distanceM: 900, elapsedS: 250, prRank: 1, komRank: null, deltaS: null }] }];
+    expect(rideDetail(raw, later, []).segments[0].deltaS).toBeNull();
+    // 09:59:59.500Z is earlier, though as text it sorts after 10:00:00Z.
+    const earlier = [{ startedAt: '2026-12-08T09:59:59.500Z', segments: [{ id: 's1', name: 'Climb', distanceM: 900, elapsedS: 300, prRank: 1, komRank: null, deltaS: null }] }];
+    expect(rideDetail({ ...raw, startedAt: '2026-12-08T10:00:00Z' }, earlier, []).segments[0].deltaS).toBe(-20);
+  });
+
+  it('gives no deltas to a ride without a start time', () => {
+    const raw = { efforts: [{ segmentId: 's1', name: 'Climb', distanceM: 900, elapsedS: 280, prRank: 1, komRank: null }] };
+    const other = [{ startedAt: '2026-12-01T10:00:00Z', segments: [{ id: 's1', name: 'Climb', distanceM: 900, elapsedS: 300, prRank: 1, komRank: null, deltaS: null }] }];
+    expect(rideDetail(raw, other, []).segments[0].deltaS).toBeNull();
+  });
 });

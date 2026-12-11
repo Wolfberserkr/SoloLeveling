@@ -36,7 +36,14 @@ export async function handlePull(deps: PullDeps): Promise<{ fired: boolean; next
   try {
     const res = await deps.fetch(url, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      // The routine fire endpoint (POST /v1/claude_code/routines/<trig_id>/fire) requires anthropic-version;
+      // the beta header is the one its docs show.
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'anthropic-version': '2023-06-01',
+        'anthropic-beta': 'experimental-cc-routine-2026-04-01',
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ text: 'Sync requested from the Huginn app.' }),
     });
     if (!res.ok) {

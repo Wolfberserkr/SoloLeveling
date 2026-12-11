@@ -24,7 +24,10 @@ export function rideDetail(
   recentLoads: number[],
 ): RideDetail {
   const startedAt = typeof raw.startedAt === 'string' ? raw.startedAt : null;
-  const before = earlier.filter((e) => startedAt === null || e.startedAt < startedAt);
+  // Compare instants, not strings: the same moment can be written as Z, with an offset, or with milliseconds.
+  // A ride without a start time can't be placed, so it gets no deltas.
+  const at = startedAt === null ? NaN : Date.parse(startedAt);
+  const before = Number.isNaN(at) ? [] : earlier.filter((e) => Date.parse(e.startedAt) < at);
   const best = new Map<string, number>();
   for (const e of before) {
     for (const s of e.segments) {

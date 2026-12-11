@@ -8,11 +8,29 @@ import { prescribe } from '../supabase/functions/_shared/viking/bikeLogic.ts';
 type Row = Record<string, unknown>;
 type Write = { table: string; op: 'upsert' | 'update' | 'insert'; rows: unknown; filters?: [string, string, unknown][]; onConflict?: string };
 
-/** A PostgREST-shaped stub over in-memory tables. Reads filter and page; writes are recorded, not applied. */
+type Read = { table: string; cols: string; filters: [string, string, unknown][] };
+
+/** PostgREST column list, including `alias:col->key` / `alias:col->>key` JSON paths. */
+function project(r: Row, cols: string): Row {
+  const out: Row = {};
+  for (const tok of cols.split(',').map((t) => t.trim()).filter(Boolean)) {
+    const [alias, path] = tok.includes(':') ? tok.split(':') : [tok, tok];
+    const m = path.match(/^(\w+)->>?(\w+)$/);
+    if (m) {
+      const v = (r[m[1]] as Row | null | undefined)?.[m[2]];
+      out[alias] = v === undefined ? null : path.includes('->>') && v !== null && typeof v !== 'string' ? JSON.stringify(v) : v;
+    } else out[alias] = r[path] === undefined ? null : r[path];
+  }
+  return out;
+}
+
+/** A PostgREST-shaped stub over in-memory tables. Reads filter, page and project; writes are recorded, not applied. */
 function stubDb(tables: Record<string, Row[]>) {
   const writes: Write[] = [];
+  const reads: Read[] = [];
   const from = (table: string) => {
     const filters: [string, string, unknown][] = [];
+    let cols = '*';
     let range: [number, number] | null = null;
     let single = false;
     let write: Write | null = null;
@@ -22,13 +40,15 @@ function stubDb(tables: Record<string, Row[]>) {
         writes.push(write);
         return { data: null, error: null };
       }
+      reads.push({ table, cols, filters: [...filters] });
       let rows = (tables[table] ?? []).filter((r) => filters.every(([op, k, v]) =>
         op === 'eq' ? r[k] === v : op === 'in' ? (v as unknown[]).includes(r[k]) : op === 'gte' ? String(r[k]) >= String(v) : op === 'lte' ? String(r[k]) <= String(v) : true));
       if (range) rows = rows.slice(range[0], range[1] + 1);
+      if (cols !== '*') rows = rows.map((r) => project(r, cols));
       return { data: single ? rows[0] ?? null : rows, error: null };
     };
     const b: Record<string, unknown> = {
-      select: () => b,
+      select: (c?: string) => ((cols = c ?? '*'), b),
       eq: (k: string, v: unknown) => (filters.push(['eq', k, v]), b),
       in: (k: string, v: unknown[]) => (filters.push(['in', k, v]), b),
       gte: (k: string, v: unknown) => (filters.push(['gte', k, v]), b),
@@ -42,7 +62,7 @@ function stubDb(tables: Record<string, Row[]>) {
     };
     return b;
   };
-  return { db: { from }, writes };
+  return { db: { from }, writes, reads };
 }
 
 const UID = 'u1';
@@ -129,7 +149,7 @@ describe('sleipnirCompute', () => {
     const t = fixture();
     for (const w of ofTable(first.writes, 'sleipnir_rides')) {
       const id = w.filters!.find(([, k]) => k === 'ride_id')![2];
-      t.sleipnir_rides.find((r) => r.ride_id === id)!.detail = (w.rows as Row).detail;
+      Object.assign(t.sleipnir_rides.find((r) => r.ride_id === id)!, { detail: (w.rows as Row).detail, computed_at: (w.rows as Row).computed_at });
     }
     const again = stubDb(t);
     await sleipnirCompute(again.db, owner, now);
@@ -155,11 +175,58 @@ describe('sleipnirCompute', () => {
       : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Row).reverse().map(([k, x]) => [k, reorder(x)])) : v;
     for (const w of ofTable(first.writes, 'sleipnir_rides')) {
       const id = w.filters!.find(([, k]) => k === 'ride_id')![2];
-      t.sleipnir_rides.find((r) => r.ride_id === id)!.detail = reorder(JSON.parse(JSON.stringify((w.rows as Row).detail)));
+      Object.assign(t.sleipnir_rides.find((r) => r.ride_id === id)!, { detail: reorder(JSON.parse(JSON.stringify((w.rows as Row).detail))), computed_at: (w.rows as Row).computed_at });
     }
     const again = stubDb(t);
     await sleipnirCompute(again.db, owner, now);
     expect(ofTable(again.writes, 'sleipnir_rides')).toHaveLength(0);
+  });
+
+  it('fetches full raw only for new, changed or recent rides, and still compares against older efforts', async () => {
+    const t = fixture();
+    t.sleipnir_rides.push(
+      { user_id: UID, ride_id: '2026-09-01_g8', local_date: '2026-09-01', detail: { title: 'Old' },
+        computed_at: '2026-09-02T00:00:00+00:00', updated_at: '2026-09-01T12:00:00+00:00',
+        raw: { name: 'Old', startedAt: '2026-09-01T10:00:00Z', load: 70, altitude: [1, 2, 3], efforts: [{ segmentId: 's1', name: 'Climb', distanceM: 900, elapsedS: 270, prRank: 1, komRank: null }] } },
+      { user_id: UID, ride_id: '2026-09-05_g9', local_date: '2026-09-05', detail: { title: 'Stale' },
+        computed_at: '2026-09-05T13:00:00+00:00', updated_at: '2026-11-30T12:00:00+00:00', // raw re-copied since
+        raw: { name: 'Strava matched', startedAt: '2026-09-05T10:00:00Z', load: 60 } },
+    );
+    const { db, writes, reads } = stubDb(t);
+    await sleipnirCompute(db, owner, now);
+    const full = reads.filter((r) => r.table === 'sleipnir_rides' && /(^|,)raw(,|$)/.test(r.cols));
+    const fetched = full.flatMap((r) => r.filters.filter(([op, k]) => op === 'in' && k === 'ride_id').flatMap(([, , v]) => v as string[]));
+    expect(fetched).not.toContain('2026-09-01_g8');
+    expect(fetched).toEqual(expect.arrayContaining(['2026-09-05_g9', '2026-12-01_g1', '2026-12-08_g2']));
+    const upd = ofTable(writes, 'sleipnir_rides');
+    expect(upd.some((w) => w.filters!.some(([, k, v]) => k === 'ride_id' && v === '2026-09-05_g9'))).toBe(true);
+    const dec8 = upd.find((w) => w.filters!.some(([, k, v]) => k === 'ride_id' && v === '2026-12-08_g2'))!;
+    expect((((dec8.rows as Row).detail as Row).segments as Row[])[0].deltaS).toBe(10); // 280 against the old 270
+  });
+
+  it('stamps computed_at when re-copied raw gives the same detail, so the ride is not refetched every run', async () => {
+    const first = stubDb(fixture());
+    await sleipnirCompute(first.db, owner, now);
+    const w = ofTable(first.writes, 'sleipnir_rides').find((x) => x.filters!.some(([, k, v]) => k === 'ride_id' && v === '2026-12-01_g1'))!;
+    const t = fixture();
+    Object.assign(t.sleipnir_rides.find((r) => r.ride_id === '2026-12-01_g1')!, {
+      detail: (w.rows as Row).detail, computed_at: '2026-12-09T00:00:00+00:00', updated_at: '2026-12-10T12:00:00+00:00',
+    });
+    const again = stubDb(t);
+    await sleipnirCompute(again.db, owner, now);
+    const stamp = ofTable(again.writes, 'sleipnir_rides').find((x) => x.filters!.some(([, k, v]) => k === 'ride_id' && v === '2026-12-01_g1'));
+    expect(stamp?.rows).toEqual({ computed_at: now.toISOString() });
+  });
+
+  it('writes only the daily load rows that changed', async () => {
+    const first = stubDb(fixture());
+    await sleipnirCompute(first.db, owner, now);
+    const t = fixture();
+    t.sleipnir_daily_load = upserted(first.writes, 'sleipnir_daily_load').map((r) => ({ ...r, updated_at: '2026-12-09T00:00:00+00:00' }));
+    t.sleipnir_daily_load.find((r) => r.local_date === '2026-12-05')!.ctl = 1;
+    const again = stubDb(t);
+    await sleipnirCompute(again.db, owner, now);
+    expect(upserted(again.writes, 'sleipnir_daily_load').map((r) => r.local_date)).toEqual(['2026-12-05']);
   });
 
   it('writes no plan rows without plan/current, and does not throw', async () => {

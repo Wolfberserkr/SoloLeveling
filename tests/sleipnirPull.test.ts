@@ -40,7 +40,12 @@ describe('handlePull', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe('https://example.test/fire');
     expect(calls[0][1].method).toBe('POST');
-    expect((calls[0][1].headers as Record<string, string>).Authorization).toBe('Bearer tok');
+    const headers = calls[0][1].headers as Record<string, string>;
+    expect(headers.Authorization).toBe('Bearer tok');
+    expect(headers['anthropic-version']).toBe('2023-06-01');
+    expect(headers['anthropic-beta']).toBe('experimental-cc-routine-2026-04-01');
+    expect(headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(String(calls[0][1].body)).text).toMatch(/Huginn app/);
 
     expect((await handlePull({ db, owner, fetch: f, env, now: new Date(t0.getTime() + 14 * 60_000) })).fired).toBe(false);
     expect(calls).toHaveLength(1);
