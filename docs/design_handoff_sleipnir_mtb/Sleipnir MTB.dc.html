@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/nocturne-3db73f42-687d-494b-b125-935eb3f67e31/styles.css">
+<script src="_ds/nocturne-3db73f42-687d-494b-b125-935eb3f67e31/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>body{margin:0;background:var(--color-bg)}a{color:var(--color-accent)}a:hover{color:var(--color-accent-300)}@keyframes spin{to{transform:rotate(360deg)}}@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;justify-content:center;padding:40px 24px;background:radial-gradient(120% 80% at 20% 0%, #1d2033 0%, var(--color-bg) 60%)">
+
+  <div style="max-width:300px;display:flex;flex-direction:column;gap:14px;padding-top:24px">
+    <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">Prototype · v1</div>
+    <h2 style="margin:0;font-size:32px">Sleipnir</h2>
+    <p style="margin:0;font-size:14px;color:var(--color-neutral-400);text-wrap:pretty">Trail and strength training for one rider. Garmin and Strava feed Jarvis; Jarvis adjusts the plan and talks back here and on Telegram.</p>
+    <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--color-neutral-400)">
+      <div style="display:flex;gap:8px"><i class="ph ph-check" style="color:var(--color-accent);margin-top:3px"></i>Data flows Garmin/Strava → Jarvis (Supabase) → app, like Huginn</div>
+      <div style="display:flex;gap:8px"><i class="ph ph-check" style="color:var(--color-accent);margin-top:3px"></i>Readiness uses Huginn's bands: Ready ≥75, Moderate 50–74, Low &lt;50</div>
+      <div style="display:flex;gap:8px"><i class="ph ph-check" style="color:var(--color-accent);margin-top:3px"></i>Ride windows respect shifts and sleep, Aruba heat and wind</div>
+      <div style="display:flex;gap:8px"><i class="ph ph-check" style="color:var(--color-accent);margin-top:3px"></i>No emoji, Android-sized frame</div>
+    </div>
+    <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-neutral-500);margin-top:8px">Jump to screen</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <sc-for list="{{ jumps }}" as="j" hint-placeholder-count="8">
+        <button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onClick="{{ j.onClick }}">{{ j.label }}</button>
+      </sc-for>
+    </div>
+    <p style="margin:0;font-size:12px;color:var(--color-neutral-500)">Tweaks: readiness scenario (changes plan, copy and Jarvis), units, start screen.</p>
+  </div>
+
+  <div style="width:392px;height:828px;flex:none;border-radius:44px;padding:10px;background:#0e0f17;box-shadow:var(--shadow-md)">
+    <div style="position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:var(--color-bg);display:flex;flex-direction:column">
+      <div style="height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums">
+        <span>06:58</span>
+        <div style="width:10px;height:10px;border-radius:50%;background:#0e0f17;box-shadow:0 0 0 1px var(--color-neutral-800)"></div>
+        <div style="display:flex;gap:5px;align-items:center;font-size:14px"><i class="ph-fill ph-cell-signal-full"></i><i class="ph-fill ph-wifi-high"></i><i class="ph-fill ph-battery-high"></i></div>
+      </div>
+
+      <div ref="{{ scrollRef }}" style="flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none">
+
+        <sc-if value="{{ isToday }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:12px;padding:6px 16px 20px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-size:11px;letter-spacing:.08em;color:var(--color-neutral-500)">THU 10 DEC · BASE 2 · WEEK 3/4</div>
+                <div style="font-size:24px;font-weight:500;letter-spacing:-.015em">Morning, Wolf</div>
+              </div>
+              <button class="btn btn-secondary btn-icon" onClick="{{ goConnections }}" aria-label="Connections"><i class="ph ph-plugs-connected" style="font-size:18px"></i></button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span class="tag tag-neutral" style="gap:5px"><i class="ph ph-watch"></i>Garmin 06:48</span>
+              <span class="tag tag-neutral" style="gap:5px"><i class="ph ph-lightning"></i>Strava 06:50</span>
+              <span class="tag tag-accent" style="gap:5px"><i class="ph ph-robot"></i>Jarvis 06:52</span>
+            </div>
+
+            <div class="card" style="padding:14px;gap:12px">
+              <div style="display:flex;gap:16px;align-items:center">
+                <div style="position:relative;width:118px;height:118px;flex:none">
+                  <svg width="118" height="118" viewBox="0 0 118 118">
+                    <circle cx="59" cy="59" r="52" fill="none" stroke="var(--color-neutral-800)" stroke-width="7"></circle>
+                    <circle cx="59" cy="59" r="52" fill="none" stroke="var(--color-accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="{{ ringDash }}" transform="rotate(-90 59 59)" style="filter:drop-shadow(0 0 6px rgba(145,132,217,.55));transition:stroke-dasharray .6s"></circle>
+                  </svg>
+                  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+                    <div style="font-size:40px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em">{{ sc.score }}</div>
+                    <div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent-300);margin-top:4px">{{ sc.band }}</div>
+                  </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+                  <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">Readiness</div>
+                  <sc-for list="{{ sc.contrib }}" as="c" hint-placeholder-count="3">
+                    <div style="display:flex;gap:7px;align-items:flex-start">
+                      <i class="ph {{ c.icon }}" style="font-size:14px;margin-top:2px;color:var(--color-accent-300)"></i>
+                      <div style="font-size:13px;line-height:1.3"><span style="font-weight:500">{{ c.k }} {{ c.v }}</span><br><span style="color:var(--color-neutral-500);font-size:12px">{{ c.n }}</span></div>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="height:1px;background:linear-gradient(to right,transparent,var(--color-divider) 48px,var(--color-divider) calc(100% - 48px),transparent)"></div>
+              <button onClick="{{ goRecovery }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:10px">
+                <div style="font-size:12px;color:var(--color-neutral-500);letter-spacing:.06em">TOMORROW</div>
+                <div style="font-size:18px;font-weight:500;font-variant-numeric:tabular-nums">{{ sc.tmr }}</div>
+                <div style="font-size:12px;color:var(--color-neutral-400);flex:1;line-height:1.3">{{ sc.tmrWhy }}</div>
+                <i class="ph ph-caret-right" style="color:var(--color-neutral-500)"></i>
+              </button>
+            </div>
+
+            <button onClick="{{ goJarvis }}" style="all:unset;cursor:pointer;display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:var(--radius-md);box-shadow:inset 0 0 0 1px var(--color-accent-800);background:linear-gradient(160deg,var(--color-accent-900),transparent 80%)">
+              <div style="width:28px;height:28px;flex:none;border-radius:50%;border:1px solid var(--color-accent);display:grid;place-items:center;color:var(--color-accent);font-size:13px;font-weight:500;box-shadow:0 0 10px rgba(145,132,217,.35)">J</div>
+              <div style="font-size:13px;line-height:1.45;color:var(--color-neutral-200)">{{ sc.jarvis }}</div>
+            </button>
+
+            <div class="card" style="padding:14px;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="card-kicker">Today · {{ sc.sessKind }}</div>
+                <span class="tag tag-outline">{{ sc.sessDur }}</span>
+              </div>
+              <div style="font-size:20px;font-weight:500;letter-spacing:-.01em">{{ sc.sessTitle }}</div>
+              <div style="font-size:13px;color:var(--color-neutral-400)">{{ sc.sessSub }}</div>
+              <div style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:var(--radius-md);background:var(--color-bg)">
+                <div style="display:flex;gap:8px;align-items:center;font-size:13px"><i class="ph ph-clock" style="color:var(--color-accent)"></i><span style="font-weight:500">Best window 07:15–08:35</span><span class="tag tag-accent" style="margin-left:auto;padding:1px 8px">Good</span></div>
+                <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--color-neutral-400)"><i class="ph ph-wind"></i>Feels 29°, wind 24 km/h from E. Start into it.</div>
+                <div style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--color-neutral-400)"><i class="ph ph-sun"></i>UV 8+ from 10:00 (peak 11) · Night shift 23:00</div>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-primary" style="flex:1" onClick="{{ goRecord }}"><i class="ph ph-play"></i>Start ride</button>
+                <button class="btn btn-secondary" style="flex:1" onClick="{{ openToday }}">Workout</button>
+              </div>
+            </div>
+
+            <div class="card" style="padding:12px;gap:8px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="card-kicker">This week</div>
+                <div style="font-size:12px;color:var(--color-neutral-500);font-variant-numeric:tabular-nums">Load 412 / 640</div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:54px">
+                <sc-for list="{{ weekBars }}" as="b" hint-placeholder-count="7">
+                  <div style="display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end">
+                    <div style="width:100%;border-radius:3px;height:{{ b.h }};background:{{ b.bg }};box-shadow:{{ b.ring }}"></div>
+                    <div style="font-size:10px;color:var(--color-neutral-500)">{{ b.d }}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+
+            <button onClick="{{ goAnalysis }}" class="card" style="all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;padding:12px;border-radius:var(--radius-md);background:var(--color-surface)">
+              <div style="width:40px;height:40px;border-radius:var(--radius-md);display:grid;place-items:center;background:var(--color-accent-900);color:var(--color-accent-300);font-size:20px"><i class="ph ph-mountains"></i></div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:14px;font-weight:500">Arikok loop · Tue</div>
+                <div style="font-size:12px;color:var(--color-neutral-500)">{{ an.dist }} {{ unit }} · 486 m · 2 Strava PRs</div>
+              </div>
+              <i class="ph ph-caret-right" style="color:var(--color-neutral-500)"></i>
+            </button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isPlan }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px;padding:6px 16px 20px">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between">
+              <div>
+                <div style="font-size:11px;letter-spacing:.08em;color:var(--color-neutral-500)">DECEMBER · BASE 2</div>
+                <div style="font-size:24px;font-weight:500;letter-spacing:-.015em">Plan</div>
+              </div>
+              <div style="display:flex;gap:6px"><button class="btn btn-secondary btn-icon" aria-label="Previous week"><i class="ph ph-caret-left"></i></button><button class="btn btn-secondary btn-icon" aria-label="Next week"><i class="ph ph-caret-right"></i></button></div>
+            </div>
+            <div style="display:flex;gap:3px">
+              <sc-for list="{{ blocks }}" as="b" hint-placeholder-count="4">
+                <div style="flex:{{ b.w }};display:flex;flex-direction:column;gap:4px">
+                  <div style="height:4px;border-radius:2px;background:{{ b.bg }}"></div>
+                  <div style="font-size:10px;color:{{ b.color }};letter-spacing:.04em">{{ b.name }}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">
+              <sc-for list="{{ planDays }}" as="d" hint-placeholder-count="7">
+                <button onClick="{{ d.onClick }}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:var(--radius-md);background:{{ d.bg }};box-shadow:{{ d.ring }}">
+                  <span style="font-size:10px;color:var(--color-neutral-500);letter-spacing:.06em">{{ d.d }}</span>
+                  <span style="font-size:17px;font-weight:500;font-variant-numeric:tabular-nums;color:{{ d.color }}">{{ d.n }}</span>
+                  <i class="ph {{ d.icon }}" style="font-size:13px;color:{{ d.iconColor }}"></i>
+                </button>
+              </sc-for>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px">
+              <div style="font-size:17px;font-weight:500">{{ selDay.long }}</div>
+              <sc-if value="{{ selDay.shift }}" hint-placeholder-val="{{ false }}"><span class="tag tag-neutral" style="gap:5px"><i class="ph ph-moon"></i>{{ selDay.shift }}</span></sc-if>
+            </div>
+            <sc-for list="{{ selDay.items }}" as="it" hint-placeholder-count="2">
+              <button onClick="{{ it.onClick }}" style="all:unset;cursor:{{ it.cursor }};display:flex;gap:12px;align-items:center;padding:12px;border-radius:var(--radius-md);background:var(--color-surface)">
+                <div style="width:38px;height:38px;flex:none;border-radius:var(--radius-md);display:grid;place-items:center;background:var(--color-bg);color:var(--color-accent-300);font-size:18px"><i class="ph {{ it.icon }}"></i></div>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-neutral-500)">{{ it.kind }} · {{ it.dur }}</div>
+                  <div style="font-size:15px;font-weight:500">{{ it.t }}</div>
+                  <div style="font-size:12px;color:var(--color-neutral-500)">{{ it.meta }}</div>
+                </div>
+                <i class="ph {{ it.stIcon }}" style="font-size:18px;color:{{ it.stColor }}"></i>
+              </button>
+            </sc-for>
+            <div style="display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:var(--radius-md);box-shadow:inset 0 0 0 1px var(--color-neutral-800)">
+              <i class="ph ph-robot" style="color:var(--color-accent);font-size:16px;margin-top:1px"></i>
+              <div style="font-size:12px;line-height:1.45;color:var(--color-neutral-400)">{{ planNote }}</div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isWorkout }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px;padding:6px 16px 20px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="btn btn-ghost btn-icon" onClick="{{ back }}" aria-label="Back"><i class="ph ph-arrow-left" style="font-size:18px"></i></button>
+              <div style="font-size:12px;color:var(--color-neutral-500)">{{ wo.when }}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">{{ wo.kind }}</div>
+              <div style="font-size:26px;font-weight:500;letter-spacing:-.015em;line-height:1.15">{{ wo.title }}</div>
+              <div style="font-size:13px;color:var(--color-neutral-400);margin-top:4px">{{ wo.sub }}</div>
+            </div>
+            <div style="display:flex;gap:18px">
+              <sc-for list="{{ wo.stats }}" as="s" hint-placeholder-count="3">
+                <div><div style="font-size:20px;font-weight:500;font-variant-numeric:tabular-nums">{{ s.v }}</div><div style="font-size:11px;color:var(--color-neutral-500)">{{ s.k }}</div></div>
+              </sc-for>
+            </div>
+            <sc-if value="{{ wo.hasChart }}" hint-placeholder-val="{{ true }}">
+              <div class="card" style="padding:12px;gap:8px">
+                <div style="display:flex;align-items:flex-end;gap:2px;height:86px">
+                  <sc-for list="{{ wo.blocks }}" as="b" hint-placeholder-count="8">
+                    <div style="flex:{{ b.w }};height:{{ b.h }};background:{{ b.bg }};border-radius:2px 2px 0 0"></div>
+                  </sc-for>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--color-neutral-500);font-variant-numeric:tabular-nums"><span>0′</span><span>Heart-rate zone by minute</span><span>{{ wo.total }}′</span></div>
+              </div>
+            </sc-if>
+            <div style="display:flex;flex-direction:column">
+              <sc-for list="{{ wo.steps }}" as="s" hint-placeholder-count="5">
+                <div style="display:flex;gap:12px;padding:10px 2px;background:linear-gradient(to right,transparent,rgba(233,233,237,.08) 48px,rgba(233,233,237,.08) calc(100% - 48px),transparent) no-repeat bottom / 100% 1px">
+                  <div style="width:6px;flex:none;border-radius:3px;background:{{ s.bg }}"></div>
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:14px;font-weight:500">{{ s.name }}</span><span style="font-size:13px;font-variant-numeric:tabular-nums;color:var(--color-neutral-300)">{{ s.dur }}</span></div>
+                    <div style="font-size:12px;color:var(--color-neutral-500)">{{ s.target }}</div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-primary" style="flex:1" onClick="{{ sendWatch }}"><i class="ph {{ watchIcon }}"></i>{{ watchLabel }}</button>
+              <button class="btn btn-secondary" style="flex:1" onClick="{{ askJarvisWorkout }}"><i class="ph ph-robot"></i>Ask Jarvis</button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isRecord }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:14px;padding:6px 16px 20px;min-height:100%">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--color-neutral-400)">
+                <span style="width:8px;height:8px;border-radius:50%;background:{{ recDot }};animation:{{ recBlink }}"></span>{{ recStatus }}
+              </div>
+              <span class="tag tag-neutral" style="gap:5px"><i class="ph ph-watch"></i>fenix 6X Pro</span>
+            </div>
+            <div style="text-align:left">
+              <div style="font-size:11px;letter-spacing:.1em;color:var(--color-neutral-500)">ELAPSED</div>
+              <div style="font-size:64px;font-weight:500;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums">{{ live.time }}</div>
+            </div>
+            <div style="padding:14px;border-radius:var(--radius-lg);background:linear-gradient(160deg,var(--color-accent-900),var(--color-surface));box-shadow:inset 0 0 0 1px var(--color-accent-800)">
+              <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">Now · {{ live.stepIdx }}</div>
+                <div style="font-size:13px;font-variant-numeric:tabular-nums;color:var(--color-neutral-300)">{{ live.left }} left</div>
+              </div>
+              <div style="font-size:22px;font-weight:500;margin-top:2px">{{ live.stepName }}</div>
+              <div style="font-size:13px;color:var(--color-neutral-400)">Target {{ live.target }}</div>
+              <div style="height:5px;border-radius:3px;background:var(--color-neutral-800);margin-top:10px;overflow:hidden"><div style="height:100%;width:{{ live.stepPct }};background:var(--color-accent);box-shadow:0 0 8px rgba(145,132,217,.7)"></div></div>
+              <div style="font-size:12px;color:var(--color-neutral-500);margin-top:8px">Next: {{ live.next }}</div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="card" style="padding:12px;gap:2px">
+                <div style="font-size:11px;color:var(--color-neutral-500);display:flex;gap:5px;align-items:center"><i class="ph-fill ph-heart"></i>Heart rate</div>
+                <div style="display:flex;align-items:baseline;gap:6px"><span style="font-size:34px;font-weight:500;font-variant-numeric:tabular-nums">{{ live.hr }}</span><span class="tag tag-accent" style="padding:1px 7px">{{ live.zone }}</span></div>
+                <div style="display:flex;gap:2px;margin-top:4px">
+                  <sc-for list="{{ live.zoneBar }}" as="z" hint-placeholder-count="5"><div style="flex:1;height:4px;border-radius:2px;background:{{ z.bg }}"></div></sc-for>
+                </div>
+              </div>
+              <div class="card" style="padding:12px;gap:2px">
+                <div style="font-size:11px;color:var(--color-neutral-500);display:flex;gap:5px;align-items:center"><i class="ph ph-path"></i>Distance</div>
+                <div style="font-size:34px;font-weight:500;font-variant-numeric:tabular-nums">{{ live.dist }}</div>
+                <div style="font-size:11px;color:var(--color-neutral-500)">{{ unit }} · {{ live.speed }} avg</div>
+              </div>
+              <div class="card" style="padding:12px;gap:2px">
+                <div style="font-size:11px;color:var(--color-neutral-500);display:flex;gap:5px;align-items:center"><i class="ph ph-trend-up"></i>Climbed</div>
+                <div style="font-size:26px;font-weight:500;font-variant-numeric:tabular-nums">{{ live.elev }} m</div>
+              </div>
+              <div class="card" style="padding:12px;gap:2px">
+                <div style="font-size:11px;color:var(--color-neutral-500);display:flex;gap:5px;align-items:center"><i class="ph ph-thermometer"></i>Feels</div>
+                <div style="font-size:26px;font-weight:500;font-variant-numeric:tabular-nums">29° <span style="font-size:13px;color:var(--color-neutral-500)">E 24</span></div>
+              </div>
+            </div>
+            <div class="card" style="padding:10px 12px;gap:6px">
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--color-neutral-500)"><span>Arikok loop · elevation</span><span>Jamanota in 3.1 {{ unit }}</span></div>
+              <svg viewBox="0 0 320 56" width="100%" height="56" preserveAspectRatio="none">
+                <path d="{{ elevArea }}" fill="var(--color-accent-900)"></path>
+                <path d="{{ elevLine }}" fill="none" stroke="var(--color-accent-700)" stroke-width="1.5"></path>
+                <line x1="{{ live.px }}" x2="{{ live.px }}" y1="0" y2="56" stroke="var(--color-accent)" stroke-width="1.5"></line>
+              </svg>
+            </div>
+            <div style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:auto;padding-top:4px">
+              <sc-if value="{{ recIdle }}" hint-placeholder-val="{{ true }}">
+                <button class="btn btn-primary" style="height:56px;padding:0 36px;font-size:16px;border-radius:28px;box-shadow:0 0 18px rgba(145,132,217,.35)" onClick="{{ startRec }}"><i class="ph ph-play" style="font-size:18px"></i>Start ride</button>
+              </sc-if>
+              <sc-if value="{{ recActive }}" hint-placeholder-val="{{ false }}">
+                <button class="btn btn-secondary" style="width:52px;height:52px;border-radius:26px;padding:0" aria-label="Lap"><i class="ph ph-flag" style="font-size:20px"></i></button>
+                <button class="btn btn-primary" style="width:72px;height:72px;border-radius:36px;padding:0;box-shadow:0 0 18px rgba(145,132,217,.35)" onClick="{{ togglePause }}" aria-label="Pause or resume"><i class="ph {{ pauseIcon }}" style="font-size:28px"></i></button>
+                <button class="btn btn-secondary" style="width:52px;height:52px;border-radius:26px;padding:0" onClick="{{ stopRec }}" aria-label="Finish"><i class="ph ph-stop" style="font-size:20px"></i></button>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isAnalysis }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px;padding:6px 16px 20px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="btn btn-ghost btn-icon" onClick="{{ back }}" aria-label="Back"><i class="ph ph-arrow-left" style="font-size:18px"></i></button>
+              <div style="font-size:12px;color:var(--color-neutral-500)">Tue 8 Dec · 06:41</div>
+              <span class="tag tag-neutral" style="margin-left:auto;gap:5px"><i class="ph ph-lightning"></i>Synced</span>
+            </div>
+            <div>
+              <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)">Trail · Z2 endurance</div>
+              <div style="font-size:26px;font-weight:500;letter-spacing:-.015em">Arikok loop</div>
+            </div>
+            <div style="border-radius:var(--radius-lg);overflow:hidden;background:radial-gradient(90% 90% at 40% 40%,#1f2232,#161826);box-shadow:var(--shadow-sm)">
+              <svg viewBox="0 0 340 170" width="100%" style="display:block">
+                <sc-for list="{{ contours }}" as="c" hint-placeholder-count="5"><ellipse cx="{{ c.cx }}" cy="{{ c.cy }}" rx="{{ c.rx }}" ry="{{ c.ry }}" fill="none" stroke="rgba(233,233,237,.06)"></ellipse></sc-for>
+                <path d="{{ route }}" fill="none" stroke="var(--color-accent-700)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+                <path d="{{ routeSeg }}" fill="none" stroke="var(--color-accent)" stroke-width="3.5" stroke-linecap="round" style="filter:drop-shadow(0 0 4px rgba(145,132,217,.8))"></path>
+                <circle cx="{{ routeStart.x }}" cy="{{ routeStart.y }}" r="5" fill="var(--color-bg)" stroke="var(--color-text)" stroke-width="2"></circle>
+              </svg>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px">
+              <sc-for list="{{ an.stats }}" as="s" hint-placeholder-count="6">
+                <div><div style="font-size:20px;font-weight:500;font-variant-numeric:tabular-nums">{{ s.v }}</div><div style="font-size:11px;color:var(--color-neutral-500)">{{ s.k }}</div></div>
+              </sc-for>
+            </div>
+            <div class="card" style="padding:12px;gap:8px">
+              <div class="card-kicker">Heart-rate zones</div>
+              <sc-for list="{{ zones }}" as="z" hint-placeholder-count="5">
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px">
+                  <span style="width:22px;color:var(--color-neutral-400)">{{ z.z }}</span>
+                  <div style="flex:1;height:8px;border-radius:4px;background:var(--color-bg);overflow:hidden"><div style="height:100%;width:{{ z.w }};background:{{ z.bg }};border-radius:4px"></div></div>
+                  <span style="width:52px;text-align:right;font-variant-numeric:tabular-nums;color:var(--color-neutral-300)">{{ z.min }}′ · {{ z.pct }}%</span>
+                </div>
+              </sc-for>
+            </div>
+            <div class="card" style="padding:12px;gap:6px">
+              <div class="card-kicker">Elevation · 486 m</div>
+              <svg viewBox="0 0 320 56" width="100%" height="56" preserveAspectRatio="none">
+                <path d="{{ elevArea }}" fill="var(--color-accent-900)"></path>
+                <path d="{{ elevLine }}" fill="none" stroke="var(--color-accent)" stroke-width="1.5"></path>
+              </svg>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent);margin-bottom:4px">Strava segments</div>
+              <sc-for list="{{ segments }}" as="s" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:10px;padding:9px 2px;background:linear-gradient(to right,transparent,rgba(233,233,237,.08) 48px,rgba(233,233,237,.08) calc(100% - 48px),transparent) no-repeat bottom / 100% 1px">
+                  <i class="ph {{ s.icon }}" style="font-size:16px;color:{{ s.iconColor }}"></i>
+                  <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:500">{{ s.name }}</div><div style="font-size:11px;color:var(--color-neutral-500)">{{ s.dist }} {{ unit }} · rank {{ s.rank }}</div></div>
+                  <div style="text-align:right"><div style="font-size:14px;font-variant-numeric:tabular-nums">{{ s.time }}</div><div style="font-size:11px;color:var(--color-accent-300)">{{ s.note }}</div></div>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:var(--radius-md);box-shadow:inset 0 0 0 1px var(--color-accent-800);background:linear-gradient(160deg,var(--color-accent-900),transparent 80%)">
+              <div style="width:24px;height:24px;flex:none;border-radius:50%;border:1px solid var(--color-accent);display:grid;place-items:center;color:var(--color-accent);font-size:11px">J</div>
+              <div style="font-size:13px;line-height:1.45;color:var(--color-neutral-200)">Cleanest Z2 ride this block: 54% in Z2 and decoupling under 4%. The Jamanota PR came at 168 bpm, so your threshold estimate moves up to 166. I've raised Thursday's climb targets to match.</div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isRecovery }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px;padding:6px 16px 20px">
+            <div>
+              <div style="font-size:11px;letter-spacing:.08em;color:var(--color-neutral-500)">FROM GARMIN · 06:48</div>
+              <div style="font-size:24px;font-weight:500;letter-spacing:-.015em">Recovery</div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+              <sc-for list="{{ recTiles }}" as="t" hint-placeholder-count="3">
+                <div class="card" style="padding:10px;gap:0">
+                  <div style="font-size:11px;color:var(--color-neutral-500)">{{ t.k }}</div>
+                  <div style="font-size:24px;font-weight:500;font-variant-numeric:tabular-nums">{{ t.v }}</div>
+                  <div style="font-size:11px;color:var(--color-neutral-400)">{{ t.n }}</div>
+                </div>
+              </sc-for>
+            </div>
+            <div class="card" style="padding:12px;gap:8px">
+              <div style="display:flex;justify-content:space-between"><div class="card-kicker">HRV · 14 nights</div><div style="font-size:11px;color:var(--color-neutral-500)">band = your normal</div></div>
+              <svg viewBox="0 0 320 90" width="100%" height="90" preserveAspectRatio="none">
+                <rect x="0" y="{{ hrv.bandY }}" width="320" height="{{ hrv.bandH }}" fill="rgba(145,132,217,.10)"></rect>
+                <path d="{{ hrv.line }}" fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round"></path>
+                <circle cx="320" cy="{{ hrv.lastY }}" r="4" fill="var(--color-accent)" style="filter:drop-shadow(0 0 5px rgba(145,132,217,.9))"></circle>
+              </svg>
+            </div>
+            <div class="card" style="padding:12px;gap:8px">
+              <div style="display:flex;justify-content:space-between"><div class="card-kicker">Sleep · {{ sleep.total }}</div><div style="font-size:11px;color:var(--color-neutral-500)">22:48 → {{ sleep.end }}</div></div>
+              <div style="display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px">
+                <sc-for list="{{ sleep.stages }}" as="s" hint-placeholder-count="4"><div style="flex:{{ s.w }};background:{{ s.bg }}"></div></sc-for>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px 14px">
+                <sc-for list="{{ sleep.stages }}" as="s" hint-placeholder-count="4">
+                  <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--color-neutral-400)"><span style="width:8px;height:8px;border-radius:2px;background:{{ s.bg }}"></span>{{ s.k }} {{ s.v }}</div>
+                </sc-for>
+              </div>
+            </div>
+            <div class="card" style="padding:12px;gap:8px">
+              <div style="display:flex;justify-content:space-between;align-items:baseline"><div class="card-kicker">Fitness · fatigue · form</div><div style="font-size:11px;color:var(--color-neutral-500)">42 days</div></div>
+              <svg viewBox="0 0 320 100" width="100%" height="100" preserveAspectRatio="none">
+                <line x1="0" x2="320" y1="{{ ff.zeroY }}" y2="{{ ff.zeroY }}" stroke="rgba(233,233,237,.12)" stroke-dasharray="3 4"></line>
+                <path d="{{ ff.form }}" fill="none" stroke="var(--color-neutral-600)" stroke-width="1.5"></path>
+                <path d="{{ ff.atl }}" fill="none" stroke="var(--color-accent-300)" stroke-width="1.5" stroke-dasharray="4 3"></path>
+                <path d="{{ ff.ctl }}" fill="none" stroke="var(--color-accent)" stroke-width="2.5"></path>
+              </svg>
+              <div style="display:flex;gap:16px">
+                <div><div style="font-size:20px;font-weight:500">48</div><div style="font-size:11px;color:var(--color-accent)">Fitness</div></div>
+                <div><div style="font-size:20px;font-weight:500">61</div><div style="font-size:11px;color:var(--color-accent-300)">Fatigue</div></div>
+                <div><div style="font-size:20px;font-weight:500">−13</div><div style="font-size:11px;color:var(--color-neutral-400)">Form · productive</div></div>
+              </div>
+            </div>
+            <div class="card" style="padding:12px;gap:6px">
+              <div class="card-kicker">Tomorrow · {{ sc.tmr }}</div>
+              <div style="font-size:13px;color:var(--color-neutral-300);line-height:1.45">{{ sc.tmrWhy }}. Jarvis planned sleep 07:45–13:15 and a nap 15:00–17:30 around the night shift.</div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isJarvis }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:10px;padding:6px 16px 16px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:36px;height:36px;border-radius:50%;border:1px solid var(--color-accent);display:grid;place-items:center;color:var(--color-accent);font-weight:500;box-shadow:0 0 14px rgba(145,132,217,.4)">J</div>
+              <div style="flex:1"><div style="font-size:17px;font-weight:500">Jarvis</div><div style="font-size:11px;color:var(--color-neutral-500)">Coach · mirrored to Telegram</div></div>
+              <button class="btn btn-secondary btn-icon" aria-label="Voice"><i class="ph ph-microphone" style="font-size:17px"></i></button>
+            </div>
+            <sc-for list="{{ msgs }}" as="m" hint-placeholder-count="4">
+              <div style="display:flex;flex-direction:column;align-items:{{ m.align }};gap:3px">
+                <div style="max-width:84%;padding:9px 12px;font-size:13.5px;line-height:1.45;border-radius:{{ m.radius }};background:{{ m.bg }};box-shadow:{{ m.ring }};color:var(--color-neutral-100);white-space:pre-line">{{ m.text }}</div>
+                <div style="font-size:10px;color:var(--color-neutral-600)">{{ m.time }}</div>
+              </div>
+            </sc-for>
+            <sc-if value="{{ typing }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;gap:4px;padding:10px 12px;border-radius:14px 14px 14px 4px;background:var(--color-surface);width:max-content">
+                <span style="width:6px;height:6px;border-radius:50%;background:var(--color-accent);animation:blink 1s infinite"></span>
+                <span style="width:6px;height:6px;border-radius:50%;background:var(--color-accent);animation:blink 1s .2s infinite"></span>
+                <span style="width:6px;height:6px;border-radius:50%;background:var(--color-accent);animation:blink 1s .4s infinite"></span>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isConnections }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px;padding:6px 16px 20px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="btn btn-ghost btn-icon" onClick="{{ back }}" aria-label="Back"><i class="ph ph-arrow-left" style="font-size:18px"></i></button>
+              <div style="font-size:24px;font-weight:500;letter-spacing:-.015em">Connections</div>
+            </div>
+            <div style="font-size:12px;color:var(--color-neutral-500);line-height:1.5">Garmin and Strava sync into Jarvis every 3 hours. Sleipnir reads from Jarvis, so all three always agree.</div>
+            <sc-for list="{{ conns }}" as="c" hint-placeholder-count="4">
+              <div class="card" style="padding:12px;gap:8px">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:38px;height:38px;border-radius:var(--radius-md);display:grid;place-items:center;background:var(--color-bg);font-size:19px;color:var(--color-accent-300)"><i class="ph {{ c.icon }}"></i></div>
+                  <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:500">{{ c.name }}</div><div style="font-size:12px;color:var(--color-neutral-500)">{{ c.acct }}</div></div>
+                  <span class="tag tag-accent" style="gap:5px"><span style="width:6px;height:6px;border-radius:50%;background:var(--color-accent)"></span>{{ c.when }}</span>
+                </div>
+                <div style="font-size:12px;color:var(--color-neutral-400)">{{ c.data }}</div>
+              </div>
+            </sc-for>
+            <div class="card" style="padding:4px 12px;gap:0">
+              <sc-for list="{{ toggles }}" as="t" hint-placeholder-count="3">
+                <button onClick="{{ t.onClick }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 0">
+                  <div style="flex:1"><div style="font-size:14px">{{ t.label }}</div><div style="font-size:11px;color:var(--color-neutral-500)">{{ t.sub }}</div></div>
+                  <div style="width:38px;height:22px;flex:none;border-radius:11px;padding:2px;box-sizing:border-box;border:1px solid {{ t.border }};background:{{ t.track }};display:flex;justify-content:{{ t.justify }};transition:all .2s">
+                    <div style="width:16px;height:16px;border-radius:50%;background:{{ t.knob }}"></div>
+                  </div>
+                </button>
+              </sc-for>
+            </div>
+            <button class="btn btn-primary" onClick="{{ syncNow }}"><i class="ph ph-arrows-clockwise" style="animation:{{ syncSpin }}"></i>{{ syncLabel }}</button>
+          </div>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{ isJarvis }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:none;display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px">
+          <div style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none">
+            <sc-for list="{{ chips }}" as="c" hint-placeholder-count="4">
+              <button class="btn btn-secondary" style="flex:none;font-size:12px;padding:5px 10px;border-radius:14px" onClick="{{ c.onClick }}">{{ c.label }}</button>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:8px">
+            <input class="input" style="border-radius:20px;padding:8px 14px" placeholder="Message Jarvis" value="{{ draft }}" onChange="{{ onDraft }}" onKeyDown="{{ onKey }}">
+            <button class="btn btn-primary btn-icon" style="border-radius:50%;flex:none" onClick="{{ sendDraft }}" aria-label="Send"><i class="ph ph-paper-plane-tilt" style="font-size:16px"></i></button>
+          </div>
+        </div>
+      </sc-if>
+
+      <div style="flex:none;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;padding:6px 8px 14px;background:linear-gradient(to top,var(--color-bg) 70%,transparent);box-shadow:0 -1px 0 rgba(233,233,237,.06)">
+        <sc-for list="{{ nav }}" as="n" hint-placeholder-count="5">
+          <button onClick="{{ n.onClick }}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:{{ n.color }};min-height:44px;justify-content:center">
+            <div style="display:grid;place-items:center;width:{{ n.size }};height:{{ n.size }};border-radius:50%;border:{{ n.border }};box-shadow:{{ n.glow }}"><i class="ph {{ n.icon }}" style="font-size:{{ n.iconSize }}"></i></div>
+            <span style="font-size:10px;letter-spacing:.03em">{{ n.label }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;scenario&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;ready&quot;,&quot;moderate&quot;,&quot;low&quot;],&quot;default&quot;:&quot;moderate&quot;,&quot;tsType&quot;:&quot;'ready'|'moderate'|'low'&quot;,&quot;section&quot;:&quot;Data&quot;},&quot;units&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;km&quot;,&quot;mi&quot;],&quot;default&quot;:&quot;km&quot;,&quot;tsType&quot;:&quot;'km'|'mi'&quot;,&quot;section&quot;:&quot;Data&quot;},&quot;startScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;today&quot;,&quot;plan&quot;,&quot;workout&quot;,&quot;record&quot;,&quot;analysis&quot;,&quot;recovery&quot;,&quot;jarvis&quot;,&quot;connections&quot;],&quot;default&quot;:&quot;today&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;View&quot;}}">
+const SCEN = {
+  ready: { score: 78, band: 'Ready', tmr: 61, tmrWhy: 'Night shift tonight trims sleep to about 5h30 plus a nap',
+    contrib: [['HRV', '61 ms', 'Above your normal (54)', 'up'], ['Sleep', '7h32', 'On target · score 84', 'up'], ['Body Battery', '84', 'Charged well overnight', 'up']],
+    sessKind: 'Trail', sessTitle: 'Climb repeats 4×4′', sessDur: '80 min', sessSub: 'Z2 base on the Arikok loop with four threshold climbs', reps: 4,
+    jarvis: 'Green light. Hold the climbs at 160–168 bpm and leave the Jamanota KOM for another day.', hrv: 61, sleepEnd: '06:20' },
+  moderate: { score: 64, band: 'Moderate', tmr: 55, tmrWhy: 'Night shift tonight plus today\u2019s climbs',
+    contrib: [['Sleep', '6h12', '1h48 short of your 8h need', 'down'], ['HRV', '52 ms', 'At your normal', 'flat'], ['Body Battery', '66', 'Partly charged', 'flat']],
+    sessKind: 'Trail', sessTitle: 'Climb repeats 3×4′', sessDur: '70 min', sessSub: 'Trimmed by Jarvis from 4 climbs · Arikok loop', reps: 3,
+    jarvis: 'Sleep ran 1h48 short, so I cut one climb: 3×4′ today. Ride early, night shift at 23:00.', hrv: 52, sleepEnd: '05:00' },
+  low: { score: 41, band: 'Low', tmr: 58, tmrWhy: 'Easy day today lets HRV rebound before Saturday',
+    contrib: [['HRV', '38 ms', 'Well below your normal (54)', 'down'], ['Sleep stress', '34', 'High, caps the score', 'down'], ['Body Battery', '41', 'Barely recharged', 'down']],
+    sessKind: 'Trail', sessTitle: 'Recovery spin', sessDur: '45 min', sessSub: 'Z1 easy spin, then 15′ mobility', reps: 0,
+    jarvis: 'HRV is well under your normal and sleep stress hit 34. Climbs move to Saturday; today is an easy spin.', hrv: 38, sleepEnd: '05:40' }
+};
+const ZC = ['', 'var(--color-neutral-700)', 'var(--color-accent-700)', 'var(--color-accent-600)', 'var(--color-accent-500)', 'var(--color-accent-300)'];
+const ZH = [0, 22, 42, 62, 82, 100];
+const ZTXT = ['', 'Z1 · under 125 bpm', 'Z2 · 125–145 bpm', 'Z3 · 146–157 bpm', 'Z4 · 158–168 bpm', 'Z5 · 169+ bpm'];
+const ZHR = [0, 118, 134, 151, 163, 174];
+const path = (v, w, h, lo, hi) => v.map((x, i) => `${i ? 'L' : 'M'}${(i / (v.length - 1) * w).toFixed(1)},${(h - (x - lo) / (hi - lo) * h).toFixed(1)}`).join(' ');
+const ELEV = Array.from({ length: 60 }, (_, i) => 20 + 60 * Math.max(0, Math.sin(i / 9)) + 110 * Math.exp(-Math.pow((i - 34) / 6, 2)) + 12 * Math.sin(i / 2.3));
+const fmt = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+
+function workout(id, sc) {
+  if (id === 'upper') return { kind: 'Gym · strength', title: 'Upper A + core', when: 'Sat 12 Dec', sub: 'Pull strength for steep climbs, core for the descents', hasChart: false, total: 60,
+    stats: [{ k: 'Duration', v: '60′' }, { k: 'Sets', v: '20' }, { k: 'Est. load', v: '45' }],
+    steps: [['Pull-ups', '4 × 6', 'Bodyweight, 2 in reserve'], ['Bench press', '4 × 5', '72.5 kg'], ['One-arm row', '3 × 8', '30 kg each side'], ['Overhead press', '3 × 6', '45 kg'], ['Pallof press', '3 × 12', 'Anti-rotation for line holding'], ['Hip 90/90 + T-spine', '8 min', 'Mobility finisher']].map(s => ({ name: s[0], dur: s[1], target: s[2], bg: 'var(--color-neutral-700)' })), blocks: [] };
+  let b, kind, title, sub, when;
+  if (id === 'long') { b = [[15, 2], [60, 2], [14, 3], [53, 2], [8, 1]]; kind = 'Trail · long'; title = 'Long ride · Jamanota'; sub = 'Arikok loop twice, Jamanota climb steady in Z3'; when = 'Sun 13 Dec · 06:30'; }
+  else if (!sc.reps) { b = [[45, 1]]; kind = 'Trail · recovery'; title = sc.sessTitle; sub = sc.sessSub; when = 'Today · 07:15'; }
+  else { const tot = sc.reps === 4 ? 80 : 70; b = [[15, 2]]; for (let i = 0; i < sc.reps; i++) b.push([4, 4], [4, 1]); b.push([tot - 23 - sc.reps * 8, 2], [8, 1]); kind = 'Trail · intervals'; title = sc.sessTitle; sub = sc.sessSub; when = 'Today · 07:15'; }
+  const total = b.reduce((a, x) => a + x[0], 0);
+  const names = { 1: 'Easy', 2: 'Endurance', 3: 'Steady climb', 4: 'Climb', 5: 'Sprint' };
+  const steps = [];
+  b.forEach((x, i) => {
+    if (x[1] === 1 && i > 0 && b[i - 1][1] === 4) return;
+    if (x[1] === 4) { if (steps.some(s => s.name.startsWith('Climb ×'))) return; steps.push({ name: `Climb ×${sc.reps}`, dur: `${sc.reps} × 4′ / 4′`, target: ZTXT[4] + ', seated, 70–80 rpm · descend easy', bg: ZC[4] }); return; }
+    const nm = i === 0 ? 'Warm-up' : i === b.length - 1 && x[1] === 1 && b.length > 1 ? 'Cool-down' : names[x[1]];
+    steps.push({ name: nm, dur: x[0] + '′', target: ZTXT[x[1]], bg: ZC[x[1]] });
+  });
+  if (!sc.reps && id !== 'long') steps.push({ name: 'Mobility', dur: '15′', target: 'Hips, hamstrings, T-spine', bg: 'var(--color-neutral-700)' });
+  return { kind, title, sub, when, hasChart: true, total, steps,
+    stats: [{ k: 'Duration', v: total + '′' }, { k: 'Est. load', v: String(Math.round(b.reduce((a, x) => a + x[0] * [0, .6, .9, 1.3, 1.9, 2.6][x[1]], 0))) }, { k: 'Time in Z4', v: b.filter(x => x[1] === 4).reduce((a, x) => a + x[0], 0) + '′' }],
+    blocks: b.map(x => ({ w: x[0], h: ZH[x[1]] + '%', bg: ZC[x[1]] })), raw: b };
+}
+
+const REPLIES = [
+  [/move|reschedul/i, 'Tomorrow you sleep after the night shift, so the best free window is Saturday 07:00–08:30. Moved the climbs there; Upper A shifts to Sunday afternoon.'],
+  [/form|fitness|fatigue/i, 'Fitness 48, fatigue 61, form −13. Productive overload. Friday\u2019s rest pulls form back to about −4 for Sunday\u2019s long ride.'],
+  [/gym|swap/i, 'Swapped. Upper A (60 min) today, climbs move to Saturday. New workout is on your fenix.'],
+  [/sunday|long/i, 'Sunday: 2h30 with Jamanota at steady Z3. Window 06:30–09:00, feels 28°, wind 22 km/h from E. Start into it.'],
+  [/push|anyway|harder/i, 'You can, but form is already −13 and tonight is a night shift. If you feel good after climb 2, add one at Z4 and stop there.']
+];
+
+class Component extends DCLogic {
+  state = { screen: this.props.startScreen ?? 'today', prev: 'today', day: 3, wid: 'today', onWatch: false, rec: 'idle', el: 14 * 60 + 38,
+    msgs: null, draft: '', typing: false, sync: 'Sync now', syncing: false, tg: { push: true, adjust: true, tele: true } };
+  scrollRef = React.createRef();
+  componentDidMount() { this.t = setInterval(() => { if (this.state.rec === 'running') this.setState(s => ({ el: s.el + 1 })); }, 1000); }
+  componentWillUnmount() { clearInterval(this.t); clearTimeout(this.r); }
+  go = (screen) => { this.setState(s => ({ screen, prev: s.screen })); if (this.scrollRef.current) this.scrollRef.current.scrollTop = 0; };
+  sc() { return SCEN[this.props.scenario ?? 'moderate'] || SCEN.moderate; }
+  seed(sc) { return [
+    { from: 'j', time: '06:52', text: `Morning. Readiness ${sc.score} (${sc.band.toLowerCase()}). ${sc.contrib[0][0]} ${sc.contrib[0][1]}: ${sc.contrib[0][2].toLowerCase()}.` },
+    { from: 'j', time: '06:52', text: `Today: ${sc.sessTitle}, ${sc.sessDur}.\nRide 07:15–08:35: good. Feels 29°, wind 24 km/h from E, start into it.\nUV 8+ 10:00–15:00 (peak 11).\nNight shift 23:00. Nap blocked 15:00–17:30.` },
+    { from: 'me', time: '06:55', text: 'Can I push the climbs anyway?' },
+    { from: 'j', time: '06:55', text: REPLIES[4][1] }]; }
+  send(text) {
+    if (!text.trim()) return;
+    const sc = this.sc(); const base = this.state.msgs || this.seed(sc);
+    this.setState({ msgs: [...base, { from: 'me', time: '06:58', text }], draft: '', typing: true });
+    if (this.scrollRef.current) setTimeout(() => { const el = this.scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, 30);
+    this.r = setTimeout(() => {
+      const hit = REPLIES.find(r => r[0].test(text));
+      this.setState(s => ({ typing: false, msgs: [...s.msgs, { from: 'j', time: '06:58', text: hit ? hit[1] : 'Noted. I\u2019ll fold that into tonight\u2019s plan check and message you on Telegram if anything moves.' }] }));
+      setTimeout(() => { const el = this.scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, 30);
+    }, 1100);
+  }
+  renderVals() {
+    const sc = this.sc(), S = this.state, mi = (this.props.units ?? 'km') === 'mi';
+    const dist = km => (mi ? km * 0.6214 : km).toFixed(1);
+    const go = this.go;
+    const scv = { ...sc, contrib: sc.contrib.map(c => ({ k: c[0], v: c[1], n: c[2], icon: { up: 'ph-arrow-up-right', down: 'ph-arrow-down-right', flat: 'ph-minus' }[c[3]] })) };
+    const C = 2 * Math.PI * 52;
+
+    const low = sc.reps === 0;
+    const days = [
+      { d: 'Mon', n: 7, items: [{ kind: 'Gym', t: 'Lower A', dur: '55 min', st: 'done', meta: 'Squat 4 × 5 @ 100 kg', icon: 'ph-barbell' }] },
+      { d: 'Tue', n: 8, items: [{ kind: 'Trail', t: 'Arikok loop · Z2', dur: '1h32', st: 'done', meta: `${dist(34.2)} ${mi ? 'mi' : 'km'} · 486 m · from Strava`, icon: 'ph-mountains', open: 'analysis' }] },
+      { d: 'Wed', n: 9, shift: 'Day 07:00–15:00', items: [{ kind: 'Mobility', t: 'Hips & T-spine', dur: '20 min', st: 'done', meta: 'Ticked from Garmin', icon: 'ph-person-simple-tai-chi' }] },
+      { d: 'Thu', n: 10, today: true, shift: 'Night 23:00–07:00', items: [{ kind: 'Trail', t: sc.sessTitle, dur: sc.sessDur, st: 'today', meta: 'Window 07:15–08:35 · good', icon: 'ph-bicycle', open: 'workout', wid: 'today' }, { kind: 'Mobility', t: 'Pre-shift mobility', dur: '15 min', st: 'planned', meta: 'Before nap at 15:00', icon: 'ph-person-simple-tai-chi' }] },
+      { d: 'Fri', n: 11, shift: 'Night 23:00–07:00', items: [{ kind: 'Rest', t: 'Sleep after shift', dur: 'all day', st: 'planned', meta: 'Sleep 07:45–13:15 · nap 15:00 (Jarvis)', icon: 'ph-moon' }] },
+      { d: 'Sat', n: 12, items: low ? [{ kind: 'Trail', t: 'Climb repeats 3×4′', dur: '70 min', st: 'moved', meta: 'Moved from Thursday by Jarvis', icon: 'ph-bicycle', open: 'workout', wid: 'today' }, { kind: 'Gym', t: 'Upper A + core', dur: '60 min', st: 'planned', meta: 'Afternoon', icon: 'ph-barbell', open: 'workout', wid: 'upper' }] : [{ kind: 'Gym', t: 'Upper A + core', dur: '60 min', st: 'planned', meta: 'Pushed to fenix', icon: 'ph-barbell', open: 'workout', wid: 'upper' }] },
+      { d: 'Sun', n: 13, items: [{ kind: 'Trail', t: 'Long ride · Jamanota', dur: '2h30', st: 'planned', meta: 'Window 06:30–09:00 · good', icon: 'ph-mountains', open: 'workout', wid: 'long' }] }
+    ];
+    const longNames = ['Monday 7', 'Tuesday 8', 'Wednesday 9', 'Today, Thursday 10', 'Friday 11', 'Saturday 12', 'Sunday 13'];
+    const planDays = days.map((d, i) => {
+      const sel = i === S.day, done = d.items.every(x => x.st === 'done'), rest = d.items[0].kind === 'Rest';
+      return { d: d.d.toUpperCase(), n: d.n, onClick: () => this.setState({ day: i }),
+        bg: sel ? 'var(--color-accent-900)' : 'var(--color-surface)', ring: sel ? 'inset 0 0 0 1px var(--color-accent)' : d.today ? 'inset 0 0 0 1px var(--color-neutral-700)' : 'none',
+        color: sel ? 'var(--color-accent-200)' : 'var(--color-text)',
+        icon: done ? 'ph-check' : rest ? 'ph-moon' : d.items[0].kind === 'Gym' ? 'ph-barbell' : 'ph-bicycle',
+        iconColor: done ? 'var(--color-accent)' : 'var(--color-neutral-500)' };
+    });
+    const sd = days[S.day];
+    const selDay = { long: longNames[S.day], shift: sd.shift || '', items: sd.items.map(it => ({ ...it,
+      cursor: it.open ? 'pointer' : 'default',
+      onClick: it.open === 'analysis' ? () => go('analysis') : it.open === 'workout' ? () => { this.setState({ wid: it.wid, onWatch: false }); go('workout'); } : undefined,
+      stIcon: it.st === 'done' ? 'ph-check-circle' : it.open ? 'ph-caret-right' : it.st === 'moved' ? 'ph-arrow-bend-down-right' : 'ph-circle',
+      stColor: it.st === 'done' ? 'var(--color-accent)' : 'var(--color-neutral-500)' })) };
+
+    const wo = workout(S.wid, sc);
+    const lw = workout('today', sc.reps ? sc : SCEN.moderate);
+    let acc = 0, cur = 0; const elMin = S.el / 60;
+    for (let i = 0; i < lw.raw.length; i++) { if (elMin < acc + lw.raw[i][0]) { cur = i; break; } acc += lw.raw[i][0]; cur = i; }
+    const blk = lw.raw[cur], left = Math.max(0, Math.round((acc + blk[0]) * 60 - S.el));
+    const climbIdx = lw.raw.slice(0, cur + 1).filter(x => x[1] === 4).length;
+    const stepName = blk[1] === 4 ? `Climb ${climbIdx} of ${sc.reps || 3}` : cur === 0 ? 'Warm-up' : blk[1] === 1 && cur < lw.raw.length - 1 ? 'Descend easy' : blk[1] === 1 ? 'Cool-down' : 'Endurance';
+    const nb = lw.raw[cur + 1];
+    const hr = Math.round(ZHR[blk[1]] + 4 * Math.sin(S.el / 7) + (blk[1] === 4 ? Math.min(6, (S.el - acc * 60) / 30) : 0));
+    const live = { time: fmt(S.el), stepIdx: `step ${cur + 1}/${lw.raw.length}`, left: fmt(left), stepName, target: ZTXT[blk[1]], stepPct: Math.round((1 - left / (blk[0] * 60)) * 100) + '%',
+      next: nb ? `${nb[1] === 4 ? 'Climb' : nb[1] === 1 ? 'Easy' : 'Endurance'} · ${nb[0]}′ ${['', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5'][nb[1]]}` : 'Finish',
+      hr, zone: 'Z' + blk[1], zoneBar: [1, 2, 3, 4, 5].map(z => ({ bg: z <= blk[1] ? ZC[z] : 'var(--color-neutral-800)' })),
+      dist: dist(S.el * 0.0043), speed: (mi ? 15.5 * .6214 : 15.5).toFixed(1), elev: Math.round(S.el * 0.085), px: Math.min(320, S.el / (lw.total * 60) * 320).toFixed(1) };
+
+    const elevLine = path(ELEV, 320, 52, 0, 200).replace(/,(\d)/g, ',$1');
+    const pts = Array.from({ length: 70 }, (_, i) => { const a = i / 69 * Math.PI * 2; return { x: 170 + 118 * Math.cos(a) + 14 * Math.sin(a * 5), y: 86 + 58 * Math.sin(a) + 9 * Math.cos(a * 7) }; });
+    const pp = a => a.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+    const hv = [52, 55, 49, 57, 60, 54, 51, 58, 62, 56, 50, 47, 53, sc.hrv];
+    const yH = v => 90 - (v - 30) / 40 * 90;
+    const ctl = Array.from({ length: 42 }, (_, i) => 36 + i * 0.29 + Math.sin(i / 5));
+    const atl = ctl.map((c, i) => c + 9 * Math.sin(i / 3.2) + (i > 34 ? (i - 34) * 1.4 : 0));
+    const form = ctl.map((c, i) => c - atl[i]);
+    const ffY = v => 100 - (v + 20) / 90 * 100;
+    const ffP = a => a.map((v, i) => `${i ? 'L' : 'M'}${(i / 41 * 320).toFixed(1)},${ffY(v).toFixed(1)}`).join(' ');
+
+    const sleepStages = sc.reps === 4 ? [72, 94, 286, 12] : sc.reps === 3 ? [58, 70, 244, 14] : [41, 66, 270, 30];
+    const sh = m => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+    const msgs = (S.msgs || this.seed(sc)).map(m => ({ ...m, align: m.from === 'me' ? 'flex-end' : 'flex-start',
+      bg: m.from === 'me' ? 'var(--color-accent-800)' : 'var(--color-surface)', ring: m.from === 'me' ? 'inset 0 0 0 1px var(--color-accent-700)' : 'none',
+      radius: m.from === 'me' ? '14px 14px 4px 14px' : '14px 14px 14px 4px' }));
+
+    const tgl = (k, label, sub) => ({ label, sub, onClick: () => this.setState(s => ({ tg: { ...s.tg, [k]: !s.tg[k] } })),
+      track: S.tg[k] ? 'var(--color-accent-800)' : 'transparent', border: S.tg[k] ? 'var(--color-accent)' : 'var(--color-neutral-700)',
+      knob: S.tg[k] ? 'var(--color-accent)' : 'var(--color-neutral-600)', justify: S.tg[k] ? 'flex-end' : 'flex-start' });
+
+    const navDef = [['today', 'Today', 'ph-sun-horizon'], ['plan', 'Plan', 'ph-calendar-blank'], ['record', 'Ride', 'ph-bicycle'], ['recovery', 'Recovery', 'ph-heartbeat'], ['jarvis', 'Jarvis', 'ph-chat-circle-dots']];
+    const owner = { workout: 'plan', analysis: 'today', connections: 'today' }[S.screen] || S.screen;
+    const nav = navDef.map(([id, label, icon]) => { const on = owner === id, mid = id === 'record';
+      return { label, icon, onClick: () => go(id), color: on ? 'var(--color-accent)' : 'var(--color-neutral-500)',
+        size: mid ? '44px' : '28px', iconSize: mid ? '22px' : '21px', border: mid ? '1px solid var(--color-accent)' : 'none',
+        glow: mid ? (on || S.rec !== 'idle' ? '0 0 16px rgba(145,132,217,.55)' : '0 0 8px rgba(145,132,217,.2)') : 'none' }; });
+
+    return {
+      sc: scv, unit: mi ? 'mi' : 'km', ringDash: `${(sc.score / 100 * C).toFixed(1)} ${C.toFixed(1)}`,
+      isToday: S.screen === 'today', isPlan: S.screen === 'plan', isWorkout: S.screen === 'workout', isRecord: S.screen === 'record',
+      isAnalysis: S.screen === 'analysis', isRecovery: S.screen === 'recovery', isJarvis: S.screen === 'jarvis', isConnections: S.screen === 'connections',
+      scrollRef: this.scrollRef,
+      goConnections: () => go('connections'), goRecovery: () => go('recovery'), goJarvis: () => go('jarvis'), goRecord: () => go('record'), goAnalysis: () => go('analysis'),
+      openToday: () => { this.setState({ wid: 'today', onWatch: false }); go('workout'); },
+      back: () => go(S.prev && S.prev !== S.screen ? S.prev : 'today'),
+      jumps: [['Today', 'today'], ['Plan', 'plan'], ['Workout', 'workout'], ['Live ride', 'record'], ['Ride analysis', 'analysis'], ['Recovery', 'recovery'], ['Jarvis', 'jarvis'], ['Connections', 'connections']].map(([label, id]) => ({ label, onClick: () => go(id) })),
+      weekBars: [[60, 'd'], [95, 'd'], [25, 'd'], [sc.reps === 4 ? 85 : sc.reps ? 72 : 35, 't'], [6, 'p'], [55, 'p'], [100, 'p']].map((b, i) => ({ d: 'MTWTFSS'[i], h: b[0] + '%',
+        bg: b[1] === 'd' ? 'var(--color-accent-600)' : b[1] === 't' ? 'var(--color-accent-800)' : 'var(--color-neutral-800)', ring: b[1] === 't' ? 'inset 0 0 0 1px var(--color-accent)' : 'none' })),
+      blocks: [['Base 1', 4], ['Base 2', 4], ['Build', 4], ['Peak', 2]].map((b, i) => ({ name: b[0], w: b[1], bg: i === 0 ? 'var(--color-accent-600)' : i === 1 ? 'linear-gradient(to right,var(--color-accent) 62%,var(--color-neutral-800) 62%)' : 'var(--color-neutral-800)', color: i === 1 ? 'var(--color-accent-300)' : 'var(--color-neutral-500)' })),
+      planDays, selDay,
+      planNote: low ? 'Jarvis moved Thursday\u2019s climbs to Saturday after a low HRV night. Upper A slides to the afternoon.' : 'Rides avoid your shifts, sleep and the 10:00–15:00 UV peak. Jarvis rechecks the plan every 3 hours.',
+      wo, watchIcon: S.onWatch ? 'ph-check' : 'ph-watch', watchLabel: S.onWatch ? 'On your fenix' : 'Send to fenix',
+      sendWatch: () => this.setState({ onWatch: true }),
+      askJarvisWorkout: () => { go('jarvis'); this.send(`Can you adjust ${wo.title}?`); },
+      live, recIdle: S.rec === 'idle', recActive: S.rec !== 'idle',
+      recStatus: S.rec === 'running' ? 'Recording · mirrored from watch' : S.rec === 'paused' ? 'Paused' : 'GPS ready · HR connected',
+      recDot: S.rec === 'idle' ? 'var(--color-neutral-500)' : 'var(--color-accent)', recBlink: S.rec === 'running' ? 'blink 1.2s infinite' : 'none',
+      pauseIcon: S.rec === 'running' ? 'ph-pause' : 'ph-play',
+      startRec: () => this.setState({ rec: 'running' }), togglePause: () => this.setState(s => ({ rec: s.rec === 'running' ? 'paused' : 'running' })),
+      stopRec: () => { this.setState({ rec: 'idle', el: 14 * 60 + 38 }); go('analysis'); },
+      elevLine, elevArea: elevLine + ' L320,56 L0,56 Z',
+      contours: [[150, 80, 40, 24], [150, 80, 72, 44], [150, 80, 108, 64], [250, 120, 30, 18], [250, 120, 56, 32]].map(c => ({ cx: c[0], cy: c[1], rx: c[2], ry: c[3] })),
+      route: pp(pts), routeSeg: pp(pts.slice(8, 22)), routeStart: { x: pts[0].x.toFixed(1), y: pts[0].y.toFixed(1) },
+      an: { dist: dist(34.2), stats: [{ k: `Distance · ${mi ? 'mi' : 'km'}`, v: dist(34.2) }, { k: 'Moving time', v: '1:32' }, { k: 'Climbed · m', v: '486' }, { k: 'Avg HR', v: '139' }, { k: 'Load', v: '112' }, { k: 'Aerobic TE', v: '3.4' }] },
+      zones: [[11, 12], [50, 54], [17, 19], [10, 11], [4, 4]].map((z, i) => ({ z: 'Z' + (i + 1), min: z[0], pct: z[1], w: (z[1] / 54 * 100) + '%', bg: ZC[i + 1] })),
+      segments: [['Jamanota Ascent', 1.8, '6:42', 'PR · −16s', '14/212', 1], ['Boca Prins Descent', 1.1, '2:31', '2nd best', '38/405', 0], ['Fontein Rollers', 2.4, '4:10', '', '61/298', 0], ['Rooi Tambu Wash', 1.3, '3:05', 'PR · −4s', '22/140', 1]].map(s => ({ name: s[0], dist: dist(s[1]), time: s[2], note: s[3], rank: s[4], icon: s[5] ? 'ph-trophy' : 'ph-flag-checkered', iconColor: s[5] ? 'var(--color-accent)' : 'var(--color-neutral-500)' })),
+      recTiles: [{ k: 'HRV', v: sc.hrv, n: 'normal 48–60' }, { k: 'Resting HR', v: sc.reps === 4 ? 49 : sc.reps ? 52 : 57, n: 'baseline 51' }, { k: 'Body Battery', v: sc.contrib.find(c => c[0] === 'Body Battery')[1], n: 'morning high' }],
+      hrv: { line: path(hv, 320, 90, 30, 70), bandY: yH(60).toFixed(1), bandH: (yH(48) - yH(60)).toFixed(1), lastY: yH(sc.hrv).toFixed(1) },
+      sleep: { total: sh(sleepStages.reduce((a, b) => a + b, 0) - sleepStages[3]), end: sc.sleepEnd, stages: ['Deep', 'REM', 'Light', 'Awake'].map((k, i) => ({ k, v: sh(sleepStages[i]), w: sleepStages[i], bg: ['var(--color-accent-700)', 'var(--color-accent-400)', 'var(--color-neutral-700)', 'var(--color-neutral-500)'][i] })) },
+      ff: { ctl: ffP(ctl), atl: ffP(atl), form: ffP(form), zeroY: ffY(0).toFixed(1) },
+      msgs, typing: S.typing, draft: S.draft,
+      onDraft: e => this.setState({ draft: e.target.value }), onKey: e => { if (e.key === 'Enter') this.send(S.draft); }, sendDraft: () => this.send(S.draft),
+      chips: ['Move today\u2019s ride', 'How\u2019s my form?', 'Swap to gym', 'Plan Sunday\u2019s long ride'].map(label => ({ label, onClick: () => this.send(label) })),
+      conns: [
+        { name: 'Garmin Connect', icon: 'ph-watch', acct: 'fenix 6X Pro', when: S.sync === 'Synced just now' ? 'now' : '06:48', data: 'Sleep, HRV, Body Battery, resting HR, activities. Workouts go back to the watch.' },
+        { name: 'Strava', icon: 'ph-lightning', acct: 'Wolfberserkr', when: S.sync === 'Synced just now' ? 'now' : '06:50', data: 'Rides, segments and PRs. Garmin uploads; Sleipnir reads.' },
+        { name: 'Jarvis', icon: 'ph-robot', acct: 'Telegram · life-bot', when: '06:52', data: 'Briefing 06:30, plan changes, low-forecast alert at 20:00 or 2h before a night shift.' },
+        { name: 'Health Connect', icon: 'ph-scales', acct: 'Arboleaf scale', when: 'Mon', data: 'Weekly weigh-in for strength-to-weight on climbs.' }],
+      toggles: [tgl('push', 'Push workouts to fenix', 'Each planned session lands on the watch'), tgl('adjust', 'Jarvis may change the plan', 'Off: Jarvis suggests, you approve'), tgl('tele', 'Mirror chat to Telegram', 'Same thread in both places')],
+      syncNow: () => { if (S.syncing) return; this.setState({ syncing: true, sync: 'Syncing\u2026' }); setTimeout(() => this.setState({ syncing: false, sync: 'Synced just now' }), 1600); },
+      syncLabel: S.sync, syncSpin: S.syncing ? 'spin 1s linear infinite' : 'none',
+      nav
+    };
+  }
+}
+</script>
+</body>
+</html>
