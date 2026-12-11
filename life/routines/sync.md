@@ -120,6 +120,9 @@ For each such day, build the briefing and insert it with `kind='briefing'`, `sen
      - Add the day's `life_day_plan.train_window` when there is one.
      - If no entry has that date (the day's session is already logged, so the plan starts the day after, or the plan is stale), say "✅ <session> logged" when a `workouts` doc or `cycle` doc exists for that date; otherwise leave the line out.
      The watch is kept in step with the plan by step 9.
+   - **Form.** After the training line (whether or not `prefs.vikingGarmin` is true), add Sleipnir's form from
+     `select form from sleipnir_daily_load where user_id = :uid and local_date <= '<date>' order by local_date desc limit 1;`
+     as plain text: `Form <n> (<label>)`, with `<n>` the form rounded to a whole number and written with a real minus sign (−, not -) when negative, and `<label>` **fresh** above 5, **overreaching** below −30, otherwise **productive**. Leave it out when there's no row.
 3a. Ride weather. Include this item whether or not `prefs.vikingGarmin` is true. `select * from life_ride_weather where user_id = :uid and local_date = '<date>';` (written hourly by life-bot from Open-Meteo). Plain text, no emoji, times local:
    - With `ride_from`: `Ride HH:MM–HH:MM: <verdict>. Feels <feels_max>°, wind <wind_kmh> km/h from <wind_dir>` and, when `wind_kmh` is 20 or more, `, start into it.`, else `.`. Without it: `No daylight gap for a ride.`
    - With `uv_from`: `UV 8+ HH:MM–HH:MM (peak <uv_peak>)`.

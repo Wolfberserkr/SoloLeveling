@@ -20,7 +20,7 @@
 
 create table if not exists public.sleipnir_rides (
   user_id     uuid not null references auth.users(id) on delete cascade,
-  ride_id     text not null,           -- the Garmin activity id
+  ride_id     text not null,           -- the Viking ride doc id, YYYY-MM-DD_g<garminActivityId>
   local_date  date not null,
   raw         jsonb not null default '{}'::jsonb,
   detail      jsonb,

@@ -37,7 +37,9 @@ function todayLoad(input: HuginnInput, date: string): ForecastArgs['todayLoad'] 
 function metrics(h: HealthDay | undefined): DayMetrics | null {
   if (!h) return null;
   const m: DayMetrics = {};
-  for (const k of ['hrv', 'rhr', 'sleepH', 'bodyBattery'] as const) if (typeof h[k] === 'number') m[k] = h[k];
+  for (const k of ['hrv', 'rhr', 'sleepH', 'bodyBattery', 'deepMin', 'remMin', 'lightMin', 'awakeMin'] as const) if (typeof h[k] === 'number') m[k] = h[k];
+  if (h.sleepStart) m.sleepStart = h.sleepStart;
+  if (h.sleepEnd) m.sleepEnd = h.sleepEnd;
   return m;
 }
 

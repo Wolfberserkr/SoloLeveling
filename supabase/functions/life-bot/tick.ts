@@ -18,6 +18,7 @@ import { rollHabits, spawnPending, syncGoogle } from './tasks.ts';
 import { gtasksEnabled } from './gtasks.ts';
 import type { Db } from './agent.ts';
 import { runVikingTick } from '../_shared/viking/engine.ts';
+import { formLine } from '../_shared/sleipnir/load.ts';
 import { supabaseStore, vikingOn, withVikingLease } from './viking.ts';
 import {
   ARUBA, DEFAULT_RIDE_MINUTES, bestRide, busyTimes, coversDay, forecastUrl, mergeTodayRide, parseForecast, rainSpan, rideFromPlan, rideLines, rideRefreshDue, rideRow, uvSpan,
@@ -307,19 +308,24 @@ async function apiBudgetNudge(db: Db, userId: string, today: string, nudge: (k: 
 }
 
 async function basicBriefing(db: Db, userId: string, tz: string, plan: DayPlan, today: string, next?: DayPlan): Promise<string> {
-  const [{ data: events }, { data: tasks }, { data: bills }, { data: health }, { data: ride }] = await Promise.all([
+  const [{ data: events }, { data: tasks }, { data: bills }, { data: health }, { data: ride }, { data: load }] = await Promise.all([
     db.from('life_calendar_cache').select('starts_at,title,all_day').eq('user_id', userId)
       .gte('starts_at', zonedTime(today, '00:00', tz).toISOString()).lt('starts_at', zonedTime(addDays(today, 1), '00:00', tz).toISOString()).order('starts_at').limit(10),
     db.from('life_tasks').select('title,list,due_on').eq('user_id', userId).is('done_at', null).lte('due_on', today).order('due_on').limit(8),
     db.from('life_bills').select('name,next_due').eq('user_id', userId).eq('active', true).lte('next_due', addDays(today, 3)).order('next_due'),
     db.from('life_health').select('data').eq('user_id', userId).eq('local_date', today).maybeSingle(),
     db.from('life_ride_weather').select('*').eq('user_id', userId).eq('local_date', today).maybeSingle(),
+    // Sleipnir's latest form (CTL − ATL); no row, or no table yet, leaves the line out.
+    db.from('sleipnir_daily_load').select('local_date,form').eq('user_id', userId).lte('local_date', today)
+      .order('local_date', { ascending: false }).limit(1).maybeSingle(),
   ]);
   const lines = [`☀️ <b>${new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(plan.wakeAt)}</b>`];
   lines.push(plan.shift ? `🛡 ${cap(plan.kind)} shift ${hhmm(plan.shift.startsAt, tz)}–${hhmm(plan.shift.endsAt, tz)}` : '🏝 Day off');
   const h = health?.data as Row | undefined;
   if (h) lines.push(`🔋 Sleep ${h.sleepH ?? '?'} h · HRV ${h.hrvStatus ?? h.hrv ?? '?'} · Body battery ${h.bodyBattery ?? '?'}`);
   lines.push(`🚴 Train: ${plan.trainWindow}`);
+  const form = Number((load as Row | null)?.form);
+  if (load && Number.isFinite(form)) lines.push(`📈 ${formLine({ date: today, rideLoad: 0, gymLoad: 0, load: 0, ctl: 0, atl: 0, form })}`);
   if (ride) lines.push(...rideLines(ride as RideRowDb, tz));
   if (plan.napFrom) lines.push(`😴 Nap ${hhmm(plan.napFrom, tz)}–${hhmm(plan.napTo!, tz)}`);
   const caffeine = caffeineLine(next, tz);
