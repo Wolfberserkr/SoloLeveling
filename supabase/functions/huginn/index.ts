@@ -6,8 +6,18 @@
 //   POST {action:"tick", itemId, done}    owner's JWT: tick a checklist item, then compute
 //   POST {action:"weights", weighIns}     owner's JWT: add Health Connect weigh-ins, then compute
 //
+// Sleipnir (trail riding and strength; compute also fills the sleipnir_* tables):
+//   POST {action:"chat", text, clientId}  owner's JWT: ask Jarvis (life-bot's converse()); one thread
+//                                         with Telegram; idempotent on clientId → {owner, jarvis}
+//   POST {action:"prefs", jarvisMayAdjust?, mirrorTelegram?, units?}
+//                                         owner's JWT: save Sleipnir settings → the prefs row
+//   POST {action:"pull"}                  owner's JWT: fire the Jarvis sync routine's API trigger when
+//                                         JARVIS_SYNC_TRIGGER_URL/_TOKEN are set (once per 15 min),
+//                                         then compute → {fired, nextRunAt}
+//
 // The owner is the single life_profile row linked to Telegram. All rules are
-// in ../_shared/huginn/ (pure, unit-tested); the database side is store.ts.
+// in ../_shared/huginn/ and ../_shared/sleipnir/ (pure, unit-tested); the
+// database side is their store.ts.
 // ═════════════════════════════════════════════════════════════════════════
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { CORS_HEADERS, HttpError, json, requireUser } from '../_shared/auth.ts';
@@ -16,10 +26,16 @@ import { parseWeighIns } from '../_shared/huginn/weights.ts';
 import { localParts, safeTz } from '../_shared/lifeLogic.ts';
 // The compare-and-set viking_docs merge every life-bot writer uses (retries a lost updated_at race).
 import { mergeDoc } from '../life-bot/viking.ts';
+// Jarvis itself, so the app's chat gets the same answers and memory as Telegram.
+import { converse } from '../life-bot/agent.ts';
+import { remember } from '../life-bot/memory.ts';
+import { handleChat } from '../_shared/sleipnir/chat.ts';
+import { savePrefs } from '../_shared/sleipnir/prefs.ts';
+import { handlePull } from '../_shared/sleipnir/pull.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
-type Body = { action?: unknown; itemId?: unknown; done?: unknown; weighIns?: unknown };
+type Body = { action?: unknown; itemId?: unknown; done?: unknown; weighIns?: unknown; text?: unknown; clientId?: unknown };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
@@ -68,6 +84,28 @@ Deno.serve(async (req) => {
         const added = await addWeighIns(db, owner, weighIns);
         await compute(db, owner);
         return json({ ok: true, added });
+      }
+      case 'chat': {
+        if (viaCron) throw new HttpError(403, 'chat needs the owner\'s session');
+        const now = new Date();
+        const tz = safeTz(owner.timezone);
+        const ctx = { db, userId: owner.userId, tz, today: localParts(now, tz).date };
+        const r = await handleChat({
+          db, owner, now,
+          converse: (text) => converse(ctx, text),
+          remember: (u, reply) => remember(db, owner.userId, u, reply, 'app'),
+        }, String(body.text ?? ''), String(body.clientId ?? ''));
+        return json(r);
+      }
+      case 'prefs': {
+        if (viaCron) throw new HttpError(403, 'prefs needs the owner\'s session');
+        return json(await savePrefs(db, owner, body, new Date()));
+      }
+      case 'pull': {
+        if (viaCron) throw new HttpError(403, 'pull needs the owner\'s session');
+        const r = await handlePull({ db, owner, fetch, env: (k) => Deno.env.get(k), now: new Date() });
+        await compute(db, owner);
+        return json(r);
       }
       default:
         throw new HttpError(400, 'Unknown action');
