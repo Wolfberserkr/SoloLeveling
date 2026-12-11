@@ -22,6 +22,7 @@ import {
   type StatKey, type StatState, type TaskRow, type XpRow,
 } from './types.ts';
 import { mergeWeighIns, type WeighIn } from './weights.ts';
+import { sleipnirCompute } from '../sleipnir/store.ts';
 
 // deno-lint-ignore no-explicit-any
 export type Db = any;
@@ -59,11 +60,14 @@ const byKey = <T>(key: (x: T) => string) => (a: T, b: T) => (key(a) < key(b) ? -
 function healthDay(r: Row): HealthDay {
   const d = (r.data && typeof r.data === 'object' ? r.data : {}) as Row;
   const h: HealthDay = { date: String(r.local_date) };
-  for (const k of ['hrv', 'rhr', 'sleepH', 'sleepScore', 'bodyBattery', 'sleepStress', 'steps'] as const) {
+  for (const k of ['hrv', 'rhr', 'sleepH', 'sleepScore', 'bodyBattery', 'sleepStress', 'steps', 'deepMin', 'remMin', 'lightMin', 'awakeMin'] as const) {
     const v = finite(d[k]);
     if (v !== undefined) h[k] = v;
   }
   if (typeof d.hrvStatus === 'string') h.hrvStatus = d.hrvStatus;
+  const start = iso(d.sleepStart), end = iso(d.sleepEnd);
+  if (start) h.sleepStart = start;
+  if (end) h.sleepEnd = end;
   const resp = finite(d.respiration); // breaths per minute during sleep
   if (resp !== undefined) h.resp = resp;
   return h;
@@ -304,6 +308,13 @@ export async function compute(db: Db, owner: Owner, now: Date = new Date()): Pro
   await upsertAll(db, 'huginn_xp', xpUpserts(uid, result.xp, storedXp), 'user_id,local_date,stat,source,ref');
   await upsertAll(db, 'huginn_stats', statRows(uid, result, at), 'user_id,stat');
   await writeInsights(db, { user_id: uid, data: insightsFor(input, result), computed_at: at });
+  // Sleipnir last, in its own try: a failure there (say migration 0043 not applied yet) never fails Huginn.
+  try {
+    const s = await sleipnirCompute(db, owner, now);
+    console.log(`sleipnir: ${s.rides} rides, ${s.days} load days`);
+  } catch (e) {
+    console.error(`sleipnir compute failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
   return { today: result.today, events: fresh.length, day: days.find((d) => d.local_date === result.today) ?? null };
 }
 

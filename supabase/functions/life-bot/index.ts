@@ -22,6 +22,7 @@ import type { PlanState } from '../_shared/viking/engine.ts';
 import type { WorkoutDoc } from '../_shared/viking/logic.ts';
 import { confirmReps } from '../_shared/viking/recap.ts';
 import { shortName } from '../_shared/viking/garminImport.ts';
+import { remember as rememberIn } from './memory.ts';
 
 type Row = Record<string, unknown>;
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -150,12 +151,8 @@ async function handleUpdate(update: Row) {
   }
 }
 
-async function remember(userId: string, userText: string, reply: string) {
-  await db.from('life_messages').insert([
-    { user_id: userId, role: 'user', text: userText.slice(0, 4000) },
-    { user_id: userId, role: 'assistant', text: reply.slice(0, 4000) },
-  ]);
-}
+/** Telegram exchanges: life_messages for context, and the app's thread (life-bot/memory.ts). */
+const remember = (userId: string, userText: string, reply: string) => rememberIn(db, userId, userText, reply, 'telegram');
 
 async function link(chatId: number, code: string) {
   const expected = Deno.env.get('LIFE_LINK_CODE');
