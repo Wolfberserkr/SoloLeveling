@@ -136,6 +136,32 @@ describe('sleipnirCompute', () => {
     expect(ofTable(again.writes, 'sleipnir_rides')).toHaveLength(0);
   });
 
+  it('marks today done once the session is logged and the plan has moved on to tomorrow', async () => {
+    const t = fixture();
+    const cur = (t.viking_docs.find((r) => r.doc_id === 'current')!.data as typeof planCurrent);
+    cur.days = cur.days.filter((x) => x.date !== '2026-12-10');
+    t.sleipnir_plan.push({ user_id: UID, local_date: '2026-12-10', data: { kind: 'ride', title: 'Hill repeats', done: null } });
+    const { db, writes } = stubDb(t);
+    await sleipnirCompute(db, owner, now);
+    const today = upserted(writes, 'sleipnir_plan').find((r) => r.local_date === '2026-12-10');
+    expect(today?.data).toMatchObject({ title: 'Hill repeats', done: { workout: '2026-12-10_LA' } });
+  });
+
+  it('skips a ride whose stored detail differs only in key order (as jsonb returns it)', async () => {
+    const first = stubDb(fixture());
+    await sleipnirCompute(first.db, owner, now);
+    const t = fixture();
+    const reorder = (v: unknown): unknown => Array.isArray(v) ? v.map(reorder)
+      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Row).reverse().map(([k, x]) => [k, reorder(x)])) : v;
+    for (const w of ofTable(first.writes, 'sleipnir_rides')) {
+      const id = w.filters!.find(([, k]) => k === 'ride_id')![2];
+      t.sleipnir_rides.find((r) => r.ride_id === id)!.detail = reorder(JSON.parse(JSON.stringify((w.rows as Row).detail)));
+    }
+    const again = stubDb(t);
+    await sleipnirCompute(again.db, owner, now);
+    expect(ofTable(again.writes, 'sleipnir_rides')).toHaveLength(0);
+  });
+
   it('writes no plan rows without plan/current, and does not throw', async () => {
     const { db, writes } = stubDb(fixture(false));
     await expect(sleipnirCompute(db, owner, now)).resolves.toBeTruthy();

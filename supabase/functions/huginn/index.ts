@@ -8,7 +8,8 @@
 //
 // Sleipnir (trail riding and strength; compute also fills the sleipnir_* tables):
 //   POST {action:"chat", text, clientId}  owner's JWT: ask Jarvis (life-bot's converse()); one thread
-//                                         with Telegram; idempotent on clientId → {owner, jarvis}
+//                                         with Telegram; idempotent on clientId → {owner, jarvis}, or 409
+//                                         {pending:true} while that message is still being answered
 //   POST {action:"prefs", jarvisMayAdjust?, mirrorTelegram?, units?}
 //                                         owner's JWT: save Sleipnir settings → the prefs row
 //   POST {action:"pull"}                  owner's JWT: fire the Jarvis sync routine's API trigger when
@@ -29,7 +30,7 @@ import { mergeDoc } from '../life-bot/viking.ts';
 // Jarvis itself, so the app's chat gets the same answers and memory as Telegram.
 import { converse } from '../life-bot/agent.ts';
 import { remember } from '../life-bot/memory.ts';
-import { handleChat } from '../_shared/sleipnir/chat.ts';
+import { ChatPending, handleChat } from '../_shared/sleipnir/chat.ts';
 import { savePrefs } from '../_shared/sleipnir/prefs.ts';
 import { handlePull } from '../_shared/sleipnir/pull.ts';
 
@@ -113,6 +114,8 @@ Deno.serve(async (req) => {
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
     if (err instanceof InputError) return json({ error: err.message }, 400);
+    // A chat retry while the first call is still answering: the reply arrives over realtime.
+    if (err instanceof ChatPending) return json({ error: err.message, pending: true }, 409);
     console.error('huginn: request failed', err);
     return json({ error: 'Internal error' }, 500);
   }

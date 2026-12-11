@@ -141,7 +141,8 @@ The rules from the Huginn spec all hold:
     - `phase {key, name, week, weeks, phases[{key, name, weeks}]}`.
 - **`sleipnir_chat`**
   - Columns: `(id bigint identity, user_id, role ('owner'|'jarvis'), text, source ('app'|'telegram'), client_id
-    uuid null unique, status ('ok'|'failed'), created_at)`.
+    uuid null unique, reply_to, status ('pending'|'ok'|'failed'), pending_since, created_at)`. An app message is
+    `pending` while Jarvis answers; a retry then gets HTTP 409 `{pending: true}` and the reply arrives over realtime.
   - It is added to the `supabase_realtime` publication.
 - **`sleipnir_prefs`**
   - Columns: `(user_id pk, jarvis_may_adjust bool default true, mirror_telegram bool default true, units text

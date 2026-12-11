@@ -30,7 +30,7 @@ describe('dtoSteps', () => {
     expect(steps[0]).toMatchObject({ name: 'Warm-up', kind: 'warmup', sec: 900, zone: 2, lo: 115, hi: 135, rep: null, reps: null });
     for (let i = 0; i < 4; i++) {
       expect(steps[1 + i * 2]).toMatchObject({ name: 'Climb', kind: 'interval', sec: 180, zone: 4, rep: i + 1, reps: 4 });
-      expect(steps[2 + i * 2]).toMatchObject({ name: 'Easy', kind: 'recovery', sec: 210, rep: i + 1, reps: 4 });
+      expect(steps[2 + i * 2]).toMatchObject({ name: 'Easy', kind: 'recovery', sec: 210, zone: 2, rep: i + 1, reps: 4 });
     }
     expect(steps[9]).toMatchObject({ name: 'Cool-down', kind: 'cooldown', sec: 600, zone: 2 });
   });
@@ -56,6 +56,8 @@ describe('zoneFor and estLoad', () => {
     expect(zoneFor(null, null)).toBe(2);
     expect(zoneFor(115, 135)).toBe(2);
     expect(zoneFor(168, 186)).toBe(5);
+    expect(zoneFor(90, 135)).toBe(2); // Viking's WIDE band (Z1–Z2) counts as Z2, as the spec says
+    expect(zoneFor(90, 114)).toBe(1);
   });
 
   it('weights minutes by zone', () => {

@@ -22,6 +22,9 @@ const fail = (what: string, error: { message?: string } | null | undefined) => {
 const obj = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {});
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** JSON with object keys sorted: jsonb hands keys back in its own order, so plain stringify never matches. */
+export const canonical = (v: unknown): string => JSON.stringify(v, (_k, x) =>
+  x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Row)[k]])) : x);
 
 async function pageAll(what: string, page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message?: string } | null }>): Promise<Row[]> {
   const out: Row[] = [];
@@ -98,10 +101,10 @@ export async function sleipnirCompute(db: Db, owner: Owner, now: Date): Promise<
     const from = addDays(date, -NOTE_DAYS);
     const recent = [...loads.values()]
       .filter((l) => l.id !== r.ride_id && l.date >= from && l.date < date && l.load !== null)
-      .map((l) => l.load!) ;
+      .map((l) => l.load!);
     const detail = rideDetail(raw as RideRaw, history, recent);
     rides++;
-    if (JSON.stringify(detail) === JSON.stringify(r.detail)) continue;
+    if (canonical(detail) === canonical(r.detail)) continue;
     const { error } = await db.from('sleipnir_rides').update({ detail, computed_at: at })
       .eq('user_id', uid).eq('ride_id', String(r.ride_id));
     fail('sleipnir_rides update failed', error);
@@ -132,7 +135,9 @@ export async function sleipnirCompute(db: Db, owner: Owner, now: Date): Promise<
     const rows = new Map<string, Row>();
     for (const r of (storedPlan.data ?? []) as Row[]) {
       const date = String(r.local_date).slice(0, 10);
-      if (date < today && date >= monday) rows.set(date, { user_id: uid, local_date: date, data: { ...obj(r.data), done: doneOn(date) }, updated_at: at });
+      // Days already shown (this Monday .. today) keep their data; `done` is refreshed, so today reads done
+      // once its session is logged, even after plan/current has moved on to tomorrow.
+      if (date <= today && date >= monday) rows.set(date, { user_id: uid, local_date: date, data: { ...obj(r.data), done: doneOn(date) }, updated_at: at });
     }
     for (const day of cur.days ?? []) {
       if (!isDate(day?.date) || day.date < monday || day.date > lastPlanDay) continue;

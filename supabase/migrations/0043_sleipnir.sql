@@ -59,7 +59,9 @@ create table if not exists public.sleipnir_chat (
   source     text not null default 'app' check (source in ('app', 'telegram')),
   client_id  uuid unique,
   reply_to   bigint references public.sleipnir_chat(id),
-  status     text not null default 'ok' check (status in ('ok', 'failed')),
+  -- owner rows: 'pending' while Jarvis answers (since pending_since), then 'ok' or 'failed'
+  status     text not null default 'ok' check (status in ('pending', 'ok', 'failed')),
+  pending_since timestamptz,
   created_at timestamptz not null default now()
 );
 create index if not exists sleipnir_chat_user_id on public.sleipnir_chat (user_id, id desc);

@@ -17,11 +17,14 @@ const KINDS = new Set(['warmup', 'interval', 'recovery', 'cooldown']);
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Viking zone (1–5) of an HR band, by its midpoint. No band is zone 2. */
+/**
+ * Viking zone (1–5) of an HR band: the zone of its upper bound, so a band spanning zones (Viking's WIDE,
+ * 90–135, used for easy riding) counts as the higher one, Z2. No band is zone 2.
+ */
 export function zoneFor(lo: number | null, hi: number | null): Zone {
-  if (lo === null && hi === null) return 2;
-  const mid = lo !== null && hi !== null ? (lo + hi) / 2 : (lo ?? hi)!;
-  const i = ZONES.findIndex((z) => mid <= z.max);
+  const top = hi ?? lo;
+  if (top === null) return 2;
+  const i = ZONES.findIndex((z) => top <= z.max);
   return (i === -1 ? 5 : i + 1) as Zone;
 }
 
