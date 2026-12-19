@@ -26,3 +26,8 @@ verify_jwt = false
 # function against the life_profile owner).
 [functions.huginn]
 verify_jwt = false
+
+# "Next on your watch" for the Android home-screen widget. Authed by the
+# widget key (x-widget-key), whose hash is stored in viking_docs (coll 'widget').
+[functions.watch-widget]
+verify_jwt = false

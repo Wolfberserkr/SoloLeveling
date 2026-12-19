@@ -71,3 +71,4 @@ jobs:
           supabase functions deploy ascend-notify --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
           supabase functions deploy life-bot --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
           supabase functions deploy huginn --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
+          supabase functions deploy watch-widget --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
