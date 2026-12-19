@@ -52,7 +52,8 @@ without opening the app. It shows the same thing as the Today tab's **Next on yo
 - Jarvis's plan lives in `viking_docs` (`coll='plan'`, `doc_id='current'`, the next 7 days). It is rebuilt
   about every 3 hours. Row-level security is owner-only.
 - Edge functions are deployed by `deploy.yml`. Each one needs a line there and a `config.toml` entry.
-- No new tables are needed (see below). `viking_docs` already allows the owner to write their own rows.
+- No new tables. `viking_docs` only accepts a fixed list of collections (`viking_docs_coll_check`), so migration
+  `0043_viking_widget.sql` adds `widget` and a unique index on the key hash (found in review).
 
 ## Approaches
 

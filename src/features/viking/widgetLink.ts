@@ -16,6 +16,8 @@ export type LinkDeps = {
 };
 
 const DOC = 'widget-doc';
+/** One key doc per owner: linking again overwrites it, so an old key (another install, a backup) stops working. */
+const KEY_DOC = 'key';
 
 /** 32 random bytes as unpadded base64url (43 characters). */
 export function randomKey(): string {
@@ -28,11 +30,17 @@ export async function linkWidget(d: LinkDeps): Promise<'linked' | 'already'> {
   if ((await d.bridge.status()).hasKey) return 'already';
   const key = d.randomKey();
   const hash = await hashKey(key);
-  const docId = `key_${hash.slice(0, 12)}`;
+  const docId = KEY_DOC;
   await d.putDoc(docId, { hash, createdAt: d.now().toISOString() });
   await d.bridge.setKey({ key, url: d.url, anonKey: d.anonKey });
   d.store.set(DOC, docId);
   return 'linked';
+}
+
+/** After each good plan load: relink if the phone has no key (first open, or it was refused), then redraw the widget. */
+export async function syncWidget(d: LinkDeps, refresh: () => Promise<void>): Promise<void> {
+  try { await linkWidget(d); } catch { /* offline or refused: tried again on the next load */ }
+  await refresh();
 }
 
 /** Forget the widget key (before sign-out). A failed delete leaves a harmless orphan: the phone no longer holds the key. */

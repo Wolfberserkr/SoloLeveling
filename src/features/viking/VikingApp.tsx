@@ -10,7 +10,7 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import './viking.css';
 import { anonKey, supabase, url as supabaseUrl } from '@/lib/supabase';
 import { isNative, WidgetBridge } from '@/lib/widgetBridge';
-import { linkWidget, randomKey, unlinkWidget, type LinkDeps } from './widgetLink';
+import { randomKey, syncWidget, unlinkWidget, type LinkDeps } from './widgetLink';
 import {
   CPS, EXBY, ORDER, PHASES, PHASE_KEYS, PLAN_ITEMS, PROTEIN, SESS, autoPhase,
 } from './vikingData';
@@ -96,10 +96,9 @@ export function VikingApp({ userId }: { userId: string }) {
     window.scrollTo(0, 0);
   }
 
-  // Android home-screen widget: link it once, and open Today when it's tapped.
+  // Android home-screen widget: open Today when it's tapped (linking happens with each plan load).
   useEffect(() => {
     if (!isNative) return;
-    void linkWidget(widgetDeps(userId)).catch(() => { /* retried on the next open */ });
     const open = (t: string | null) => { if (t === 'today') showTab('today'); };
     void WidgetBridge.takeLaunchTab().then((r) => open(r.tab)).catch(() => {});
     const sub = WidgetBridge.addListener('openTab', (e) => open(e.tab));
@@ -182,7 +181,7 @@ function usePlan(uid: string): PlanState {
         res = { data: null, error };
       }
       if (live) setPlan((prev) => nextPlanState(prev, res));
-      if (!res.error && isNative) void WidgetBridge.refresh().catch(() => {});
+      if (!res.error && isNative) void syncWidget(widgetDeps(uid), () => WidgetBridge.refresh()).catch(() => {});
     };
     void load();
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };

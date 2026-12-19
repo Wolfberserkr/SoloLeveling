@@ -39,8 +39,13 @@ public class WatchWidgetProvider extends AppWidgetProvider {
             try {
                 fetch(app);
             } finally {
-                renderAll(app);
-                done.finish();
+                try {
+                    renderAll(app);
+                } catch (Exception e) {
+                    // never let a bad draw take the app's process down
+                } finally {
+                    done.finish();
+                }
             }
         }).start();
     }
@@ -85,8 +90,8 @@ public class WatchWidgetProvider extends AppWidgetProvider {
                 String body = read(c.getInputStream());
                 new JSONObject(body); // only cache what parses
                 WidgetPrefs.saveCache(ctx, body, System.currentTimeMillis());
-            } else if (code == 401) {
-                WidgetPrefs.clear(ctx); // key refused: the app makes a new one when next opened
+            } else if (WidgetRender.keyRefused(code, readQuietly(c.getErrorStream()))) {
+                WidgetPrefs.clear(ctx); // key refused: the app makes a new one on its next plan load
             } else {
                 WidgetPrefs.markStale(ctx);
             }
@@ -102,6 +107,15 @@ public class WatchWidgetProvider extends AppWidgetProvider {
             byte[] buf = new byte[8192];
             for (int n; (n = s.read(buf)) > 0; ) b.write(buf, 0, n);
             return b.toString("UTF-8");
+        }
+    }
+
+    private static String readQuietly(InputStream in) {
+        if (in == null) return null;
+        try {
+            return read(in);
+        } catch (Exception e) {
+            return null;
         }
     }
 

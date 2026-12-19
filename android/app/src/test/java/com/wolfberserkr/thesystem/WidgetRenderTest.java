@@ -65,4 +65,18 @@ public class WidgetRenderTest {
         assertEquals("Only rest days are planned.", WidgetRender.message(true, past, "2026-12-19"));
         assertNull(WidgetRender.message(true, ahead, "2026-12-19"));
     }
+
+    @Test
+    public void onlyAnUnknownKeyIsRefused() {
+        assertEquals(true, WidgetRender.keyRefused(401, "{\"error\":\"Unknown widget key\"}"));
+        assertEquals(false, WidgetRender.keyRefused(401, "{\"message\":\"Invalid API key\"}"));
+        assertEquals(false, WidgetRender.keyRefused(500, "Unknown widget key"));
+        assertEquals(false, WidgetRender.keyRefused(401, null));
+    }
+
+    @Test
+    public void whenLabelKeepsAMalformedDate() {
+        assertEquals("2026-13-40", WidgetRender.whenLabel("2026-13-40", "2026-12-19"));
+        assertEquals("soon", WidgetRender.whenLabel("soon", "2026-12-19"));
+    }
 }

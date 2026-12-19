@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Next on your watch", 4×2 and up. Filled by WatchWidgetProvider. -->
+<!-- "Next on your watch", 4×2 and up. Filled by WatchWidgetProvider.
+     Most important first (title, why it changed), so a short widget loses the last rows, not the reason. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -22,6 +23,15 @@
             android:textSize="11sp"
             android:textStyle="bold" />
         <TextView
+            android:id="@+id/stale"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:maxLines="1"
+            android:textColor="#8A8FA3"
+            android:textSize="11sp"
+            android:visibility="gone" />
+        <TextView
             android:id="@+id/when"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -39,15 +49,24 @@
         android:textColor="#E8E8EE"
         android:textSize="18sp"
         android:textStyle="bold" />
-        <TextView
-            android:id="@+id/sub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="#8A8FA3"
-            android:textSize="12sp"
-            android:visibility="gone" />
+    <TextView
+        android:id="@+id/reason"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textColor="#FFB000"
+        android:textSize="12sp"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/sub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textColor="#8A8FA3"
+        android:textSize="12sp"
+        android:visibility="gone" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -126,31 +145,13 @@
                 android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
-        <TextView
-            android:id="@+id/zones"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="#E8E8EE"
-            android:textSize="12sp"
-            android:visibility="gone" />
-        <TextView
-            android:id="@+id/reason"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="#FFB000"
-            android:textSize="12sp"
-            android:visibility="gone" />
-        <TextView
-            android:id="@+id/stale"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="#8A8FA3"
-            android:textSize="12sp"
-            android:visibility="gone" />
+    <TextView
+        android:id="@+id/zones"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textColor="#E8E8EE"
+        android:textSize="12sp"
+        android:visibility="gone" />
 </LinearLayout>

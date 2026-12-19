@@ -36,7 +36,17 @@ final class WidgetRender {
         if (date.equals(plusDays(today, 1))) return "Tomorrow";
         String[] p = date.split("-");
         if (p.length != 3) return date;
-        return Integer.parseInt(p[2]) + " " + MON[Integer.parseInt(p[1]) - 1];
+        try {
+            int m = Integer.parseInt(p[1]), d = Integer.parseInt(p[2]);
+            return m >= 1 && m <= 12 && d >= 1 && d <= 31 ? d + " " + MON[m - 1] : date;
+        } catch (NumberFormatException e) {
+            return date;
+        }
+    }
+
+    /** The server refused this widget key (unknown or replaced). Any other 401, e.g. from the API gateway, is not that. */
+    static boolean keyRefused(int code, String body) {
+        return code == 401 && body != null && body.contains("Unknown widget key");
     }
 
     static String plusDays(String iso, int n) {
