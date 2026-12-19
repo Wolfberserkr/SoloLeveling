@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nextOnWatch, nextPlanState } from '@/features/viking/watchCard';
+import { nextOnWatch, nextPlanState, watchCards } from '@/features/viking/watchCard';
+import { SESS } from '@/features/viking/vikingData';
 import type { PlanCurrent, PlanDay } from '../supabase/functions/_shared/viking/planner.ts';
 
 const t = (kg: number | null, reps: number, sets: number, extra: Record<string, unknown> = {}) =>
@@ -35,6 +36,7 @@ describe('next on your watch', () => {
         { name: 'Machine shoulder press', rx: '60 kg · 3 × 11' },
         { name: 'Seated cable row', rx: '87.5 kg · 3 × 10' },
       ],
+      zones: [],
       reason: null,
     });
   });
@@ -59,7 +61,7 @@ describe('next on your watch', () => {
       ride: { code: 'E1', from: 'H1', minutes: 60 },
     }]);
     expect(nextOnWatch(p, '2026-11-27')).toEqual({
-      date: '2026-11-27', kind: 'ride', title: 'Endurance', sub: 'E1 · 60 min', rows: [],
+      date: '2026-11-27', kind: 'ride', title: 'Endurance', sub: 'E1 · 60 min', rows: [], zones: ['Z2'],
       reason: 'H1 Hill repeats → E1: hard-ride cap: 1 in the last 8 days',
     });
   });
@@ -71,6 +73,34 @@ describe('next on your watch', () => {
 
   it('says it cannot reach the server when the plan never loaded', () => {
     expect(nextOnWatch('offline', '2026-11-27')).toEqual({ none: 'offline' });
+  });
+});
+
+describe('watchCards', () => {
+  it('lists every non-rest day in date order, past days included', () => {
+    const cs = watchCards(plan([
+      { date: '2026-11-26', cycleDay: 3, kind: 'ride', ride: { code: 'E1', minutes: 60 } },
+      { date: '2026-11-27', cycleDay: 4, kind: 'rest' },
+      { date: '2026-11-28', cycleDay: 4, kind: 'gym', session: 'UB', targets: { incbb: t(60, 9, 3) } },
+    ]));
+    expect(cs).toHaveLength(2);
+    expect(cs[0].date).toBe('2026-11-26');
+    expect(cs[1].kind).toBe('gym');
+  });
+
+  it('gives a ride its target zones', () => {
+    const [c] = watchCards(plan([{ date: '2026-11-27', cycleDay: 3, kind: 'ride', ride: { code: 'H1', minutes: 55 } }]));
+    expect(c.zones).toEqual(['Z2', 'Z4']);
+  });
+
+  it('keeps a gym day with no targets as title and sub only', () => {
+    const [c] = watchCards(plan([{ date: '2026-11-27', cycleDay: 2, kind: 'gym', session: 'LA' }]));
+    expect(c.rows).toEqual([]);
+    expect(c.title).toBe(SESS.LA.n);
+  });
+
+  it('is empty with no plan', () => {
+    expect(watchCards(null)).toEqual([]);
   });
 });
 

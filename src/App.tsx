@@ -7,6 +7,7 @@ import { SystemErrorBoundary } from '@/components/system/ErrorBoundary';
 import { GlitchText } from '@/components/system/GlitchText';
 import { isResetAccount } from '@/features/reset/resetAccounts';
 import { setPortal } from '@/lib/portal';
+import { isNative, WidgetBridge } from '@/lib/widgetBridge';
 import { LoginPage } from '@/features/auth/LoginPage';
 
 // D's Reset portal — lazy so it never weighs on the main bundle.
@@ -50,7 +51,11 @@ export default function App() {
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       // clears the old chooser's stored pick (harmless now the chooser is gone)
-      if (event === 'SIGNED_OUT') setPortal(null);
+      if (event === 'SIGNED_OUT') {
+        setPortal(null);
+        // the home-screen widget stops showing the plan (safety net for an expired session)
+        if (isNative) void WidgetBridge.clear().catch(() => {});
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, []);

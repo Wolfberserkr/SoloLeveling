@@ -4,4 +4,6 @@
     <string name="title_activity_main">The System</string>
     <string name="package_name">com.wolfberserkr.thesystem</string>
     <string name="custom_url_scheme">com.wolfberserkr.thesystem</string>
+    <string name="widget_watch_label">NEXT ON YOUR WATCH</string>
+    <string name="widget_watch_description">Next on your watch: the next training day in Jarvis\'s plan</string>
 </resources>

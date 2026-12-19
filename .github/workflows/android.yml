@@ -59,7 +59,7 @@ jobs:
             unset ANDROID_KEYSTORE_PASSWORD
           fi
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
           cp app/build/outputs/apk/release/app-release.apk ../the-system.apk
 
       - uses: actions/upload-artifact@v4
