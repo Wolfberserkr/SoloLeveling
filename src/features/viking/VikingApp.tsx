@@ -8,7 +8,9 @@ import '@fontsource/ibm-plex-sans/latin-600.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import './viking.css';
-import { supabase } from '@/lib/supabase';
+import { anonKey, supabase, url as supabaseUrl } from '@/lib/supabase';
+import { isNative, WidgetBridge } from '@/lib/widgetBridge';
+import { linkWidget, randomKey, unlinkWidget, type LinkDeps } from './widgetLink';
 import {
   CPS, EXBY, ORDER, PHASES, PHASE_KEYS, PLAN_ITEMS, PROTEIN, SESS, autoPhase,
 } from './vikingData';
@@ -94,6 +96,16 @@ export function VikingApp({ userId }: { userId: string }) {
     window.scrollTo(0, 0);
   }
 
+  // Android home-screen widget: link it once, and open Today when it's tapped.
+  useEffect(() => {
+    if (!isNative) return;
+    void linkWidget(widgetDeps(userId)).catch(() => { /* retried on the next open */ });
+    const open = (t: string | null) => { if (t === 'today') showTab('today'); };
+    void WidgetBridge.takeLaunchTab().then((r) => open(r.tab)).catch(() => {});
+    const sub = WidgetBridge.addListener('openTab', (e) => open(e.tab));
+    return () => { void sub.then((h) => h.remove()); };
+  }, [userId]);
+
   const ctx: Ctx = { v, b, data, put, del, toast, T };
   const wk = v.weekOf(T), ph = v.phaseOf(T);
 
@@ -127,11 +139,33 @@ export function VikingApp({ userId }: { userId: string }) {
       </div></nav>
 
       {sheet && (
-        <SettingsSheet ctx={ctx} onClose={() => setSheet(false)} onSignOut={() => { void supabase.auth.signOut(); }} />
+        <SettingsSheet ctx={ctx} onClose={() => setSheet(false)} onSignOut={() => { void (isNative ? unlinkWidget(widgetDeps(userId)) : Promise.resolve()).finally(() => supabase.auth.signOut()); }} />
       )}
       {toastMsg && <div className="toast" role="status" aria-live="polite">{toastMsg}</div>}
     </div>
   );
+}
+
+/** What the widget link needs: the owner's viking_docs rows (coll 'widget') and localStorage. */
+function widgetDeps(uid: string): LinkDeps {
+  const must = async (q: PromiseLike<{ error: unknown }>) => { const { error } = await q; if (error) throw error; };
+  return {
+    bridge: WidgetBridge,
+    putDoc: (docId, data) => must(supabase.from('viking_docs').upsert(
+      { user_id: uid, coll: 'widget', doc_id: docId, data, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,coll,doc_id' },
+    )),
+    delDoc: (docId) => must(supabase.from('viking_docs').delete().eq('user_id', uid).eq('coll', 'widget').eq('doc_id', docId)),
+    store: {
+      get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+      set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* fine */ } },
+      del: (k) => { try { localStorage.removeItem(k); } catch { /* fine */ } },
+    },
+    randomKey,
+    now: () => new Date(),
+    url: supabaseUrl,
+    anonKey,
+  };
 }
 
 /** Jarvis's plan (`plan/current`), reloaded when the app comes back to the front or back online (see PlanState). */
@@ -148,6 +182,7 @@ function usePlan(uid: string): PlanState {
         res = { data: null, error };
       }
       if (live) setPlan((prev) => nextPlanState(prev, res));
+      if (!res.error && isNative) void WidgetBridge.refresh().catch(() => {});
     };
     void load();
     const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
