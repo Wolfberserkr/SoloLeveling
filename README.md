@@ -214,6 +214,16 @@ The web app is wrapped in a native Android shell with
   on your phone, tap `the-system.apk`, and allow "install unknown apps" for
   your browser when asked.
 
+**Home-screen widget: "Next on your watch".** Long-press the home screen →
+Widgets → The System. It shows the next training day in Jarvis's plan (the
+Today card's session with its top 3 targets, or the ride with its zones, plus
+any swap reason), refreshes about hourly, and opens Today when tapped. It
+shrinks to 2×2 (title and day only). The app links it on the first open after
+sign-in: a random widget key stays on the phone and its hash goes in
+`viking_docs` (`coll='widget'`); the `watch-widget` edge function swaps the key
+for the cards (`supabase/functions/_shared/viking/widget.ts`). The widget never
+touches the app's sign-in. Signing out unlinks it.
+
 **Signing key (do this once so updates install over the old app).** Without
 it, every CI build uses a throwaway key and Android refuses to update — you'd
 have to uninstall first (and log in again). Generate a key on your computer and
